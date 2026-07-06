@@ -35,12 +35,21 @@ export const PRODUCT_ENDPOINTS = {
 
 export const ORDER_ENDPOINTS = {
     ORDERS: '/integration/order/sellers/{supplierId}/orders',
+    /**
+     * Sipariş Paketleri Stream (YENİ - 02.06.2026)
+     * Cursor tabanlı; 10.000 kayıt limiti olmadan son 3 aylık veri taranabilir.
+     */
+    ORDERS_STREAM: '/integration/order/sellers/{supplierId}/orders/stream',
     ORDER_BY_ID: '/integration/order/sellers/{supplierId}/orders/{orderId}',
     SHIPMENT_PACKAGES: '/integration/order/sellers/{supplierId}/shipment-packages',
     UPDATE_TRACKING: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/update-tracking',
     UPDATE_STATUS: '/integration/order/sellers/{supplierId}/shipment-packages',
-    /** Alternatif Teslimat ile Dijital Ürün Gönderimi - yalnızca businessUnit="Digital Goods" siparişlerde */
-    DIGITAL_DELIVER: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/alternative-deliver',
+    /**
+     * Alternatif Teslimat ile Dijital Ürün Gönderimi (PUT)
+     * Yalnızca businessUnit="Digital Goods" siparişlerde.
+     * @see https://developers.trendyol.com/reference/processalternativedeliverydigital
+     */
+    DIGITAL_DELIVER: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/alternative-delivery-digital',
 } as const;
 
 // ============================================
@@ -50,6 +59,22 @@ export const ORDER_ENDPOINTS = {
 export const QUESTION_ENDPOINTS = {
     QUESTIONS: '/integration/qna/sellers/{supplierId}/questions/filter',
     ANSWER_QUESTION: '/integration/qna/sellers/{supplierId}/questions/{questionId}/answers',
+    /**
+     * Stage Ortamda Müşteri Sorusu Oluşturma (YENİ - 26.06.2026)
+     * ⚠️ YALNIZCA stage (sandbox) ortamında çalışır.
+     * @see https://developers.trendyol.com/docs/stage-ortamda-müşteri-sorusu-oluşturma
+     */
+    CREATE_STAGE_QUESTION: '/integration/qna/sellers/{supplierId}/questions',
+} as const;
+
+// ============================================
+// VIDEO ENDPOINTS (YENİ - 08.04.2026)
+// @see https://developers.trendyol.com/docs/seller-integration-video-api
+// ============================================
+
+export const VIDEO_ENDPOINTS = {
+    /** Video yükleme (POST, 200 istek/dk) ve listeleme (GET, 1000 istek/dk) */
+    VIDEOS: '/integration/video/sellers/{supplierId}/videos',
 } as const;
 
 // ============================================
@@ -103,8 +128,22 @@ export const PRODUCT_V2_ENDPOINTS = {
     UPDATE_APPROVED_CONTENT: '/integration/product/sellers/{sellerId}/products/content-bulk-update',
     /** Ürün Güncelleme - Onaylı Ürün Varyant Güncelleme v2 */
     UPDATE_APPROVED_VARIANT: '/integration/product/sellers/{sellerId}/products/variant-bulk-update',
-    /** Ürün Güncelleme - Teslimat Bilgisi Güncelleme v2 */
-    UPDATE_DELIVERY_OPTION: '/integration/product/sellers/{sellerId}/products/delivery-option-update',
+    /**
+     * Ürün Güncelleme - Teslimat Bilgisi Güncelleme v2
+     * DÜZELTME (v3.0.0): Resmi endpoint "delivery-info-bulk-update"tir
+     * (önceki sürümlerdeki "delivery-option-update" hatalıydı).
+     */
+    UPDATE_DELIVERY_OPTION: '/integration/product/sellers/{sellerId}/products/delivery-info-bulk-update',
+} as const;
+
+// ============================================
+// ORIGIN (MENŞEİ) LOOKUP ENDPOINT (YENİ - 13.05.2026)
+// @see https://developers.trendyol.com/reference/autoft-get-origins
+// ============================================
+
+export const ORIGIN_ENDPOINTS = {
+    /** Geçerli menşei değerleri listesi */
+    ORIGINS: '/integration/ecgw/v1/{sellerId}/lookup/origins',
 } as const;
 
 // ============================================
@@ -124,6 +163,12 @@ export const CATEGORY_V2_ENDPOINTS = {
 
 export const SELLER_ENDPOINTS = {
     COMMON_LABEL: '/integration/sellers/{supplierId}/common-label/{cargoTrackingNumber}',
+    /**
+     * AB Ürün Etiketi ile birlikte Ortak Etiket (YENİ - 20.04.2026)
+     * Trendyol Yurt Dışı Aracılığı (is4P=true) siparişleri için.
+     * productLabelType=PDF|ZPL query parametresi zorunludur.
+     */
+    COMMON_LABELS_WITH_PRODUCT_LABELS: '/integration/sellers/{supplierId}/common-labels/{cargoTrackingNumber}/with-product-labels',
     ADDRESSES: '/integration/sellers/{supplierId}/addresses',
 } as const;
 
@@ -147,6 +192,11 @@ export function buildOrdersEndpoint(supplierId: string): string {
     return buildEndpoint(ORDER_ENDPOINTS.ORDERS, { supplierId });
 }
 
+/** Sipariş Paketleri Stream endpoint'i (02.06.2026) */
+export function buildOrdersStreamEndpoint(supplierId: string): string {
+    return buildEndpoint(ORDER_ENDPOINTS.ORDERS_STREAM, { supplierId });
+}
+
 export function buildDigitalDeliverEndpoint(supplierId: string, shipmentPackageId: number): string {
     return buildEndpoint(ORDER_ENDPOINTS.DIGITAL_DELIVER, { supplierId, shipmentPackageId });
 }
@@ -157,6 +207,32 @@ export function buildQuestionsEndpoint(supplierId: string): string {
 
 export function buildQuestionAnswerEndpoint(supplierId: string, questionId: string): string {
     return buildEndpoint(QUESTION_ENDPOINTS.ANSWER_QUESTION, { supplierId, questionId });
+}
+
+/** Stage ortamda müşteri sorusu oluşturma endpoint'i (26.06.2026) */
+export function buildCreateStageQuestionEndpoint(supplierId: string): string {
+    return buildEndpoint(QUESTION_ENDPOINTS.CREATE_STAGE_QUESTION, { supplierId });
+}
+
+/** Video yükleme/listeleme endpoint'i (08.04.2026) */
+export function buildVideosEndpoint(supplierId: string): string {
+    return buildEndpoint(VIDEO_ENDPOINTS.VIDEOS, { supplierId });
+}
+
+/** Menşei lookup endpoint'i (13.05.2026) */
+export function buildOriginsEndpoint(sellerId: string): string {
+    return buildEndpoint(ORIGIN_ENDPOINTS.ORIGINS, { sellerId });
+}
+
+/** AB Ürün Etiketi + Ortak Etiket endpoint'i (20.04.2026, is4P siparişleri) */
+export function buildCommonLabelsWithProductLabelsEndpoint(
+    supplierId: string,
+    cargoTrackingNumber: string,
+): string {
+    return buildEndpoint(SELLER_ENDPOINTS.COMMON_LABELS_WITH_PRODUCT_LABELS, {
+        supplierId,
+        cargoTrackingNumber,
+    });
 }
 
 export function buildWebhooksEndpoint(supplierId: string): string {

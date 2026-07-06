@@ -1,0 +1,77 @@
+<svg width="1200" height="340" viewBox="0 0 1200 340" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#12080B"/>
+      <stop offset="0.55" stop-color="#1A0E08"/>
+      <stop offset="1" stop-color="#0D0A14"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F27A1A"/>
+      <stop offset="0.5" stop-color="#FF9A3D"/>
+      <stop offset="1" stop-color="#F27A1A"/>
+    </linearGradient>
+    <linearGradient id="title" x1="300" y1="120" x2="900" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFD9B3"/>
+    </linearGradient>
+    <radialGradient id="glowL" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(120 320) scale(420)">
+      <stop offset="0" stop-color="#F27A1A" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#F27A1A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowR" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1100 20) scale(380)">
+      <stop offset="0" stop-color="#FF9A3D" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FF9A3D" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Arka plan -->
+  <rect width="1200" height="340" rx="16" fill="url(#bg)"/>
+  <rect width="1200" height="340" rx="16" fill="url(#glowL)"/>
+  <rect width="1200" height="340" rx="16" fill="url(#glowR)"/>
+
+  <!-- Izgara deseni -->
+  <g stroke="#FFFFFF" stroke-opacity="0.04">
+    <path d="M100 0V340M200 0V340M300 0V340M400 0V340M500 0V340M600 0V340M700 0V340M800 0V340M900 0V340M1000 0V340M1100 0V340"/>
+    <path d="M0 68H1200M0 136H1200M0 204H1200M0 272H1200"/>
+  </g>
+
+  <!-- Dekoratif kod parantezleri -->
+  <text x="72" y="205" font-family="Consolas, 'Courier New', monospace" font-size="120" font-weight="700" fill="#F27A1A" fill-opacity="0.16">{&#160;}</text>
+  <text x="1010" y="230" font-family="Consolas, 'Courier New', monospace" font-size="96" font-weight="700" fill="#FF9A3D" fill-opacity="0.14">&lt;/&gt;</text>
+
+  <!-- Üst şerit -->
+  <rect x="40" y="36" width="52" height="6" rx="3" fill="url(#accent)"/>
+  <text x="106" y="45" font-family="'Segoe UI', Arial, sans-serif" font-size="15" font-weight="600" letter-spacing="4" fill="#FF9A3D">TRENDYOL MARKETPLACE ENTEGRASYONU</text>
+
+  <!-- Başlık -->
+  <text x="600" y="152" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="64" font-weight="800" fill="url(#title)">Trendyol Satıcı API</text>
+
+  <!-- Alt başlık -->
+  <text x="600" y="196" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="20" font-weight="400" fill="#C9C4BE">Modern TypeScript SDK &#8212; v2 Content-Based Ürün Modeli ile tam uyumlu</text>
+
+  <!-- Özellik çipleri -->
+  <g font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="600">
+    <rect x="253" y="228" width="128" height="34" rx="17" fill="#F27A1A" fill-opacity="0.12" stroke="#F27A1A" stroke-opacity="0.45"/>
+    <text x="317" y="250" text-anchor="middle" fill="#FFB877">Sipariş Stream</text>
+
+    <rect x="393" y="228" width="150" height="34" rx="17" fill="#F27A1A" fill-opacity="0.12" stroke="#F27A1A" stroke-opacity="0.45"/>
+    <text x="468" y="250" text-anchor="middle" fill="#FFB877">Origin / Menşei</text>
+
+    <rect x="555" y="228" width="90" height="34" rx="17" fill="#F27A1A" fill-opacity="0.12" stroke="#F27A1A" stroke-opacity="0.45"/>
+    <text x="600" y="250" text-anchor="middle" fill="#FFB877">Video</text>
+
+    <rect x="657" y="228" width="140" height="34" rx="17" fill="#F27A1A" fill-opacity="0.12" stroke="#F27A1A" stroke-opacity="0.45"/>
+    <text x="727" y="250" text-anchor="middle" fill="#FFB877">Digital Goods</text>
+
+    <rect x="809" y="228" width="138" height="34" rx="17" fill="#F27A1A" fill-opacity="0.12" stroke="#F27A1A" stroke-opacity="0.45"/>
+    <text x="878" y="250" text-anchor="middle" fill="#FFB877">4P / Romanya</text>
+  </g>
+
+  <!-- Alt bilgi satırı -->
+  <g font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#8D8781">
+    <text x="600" y="300" text-anchor="middle">TypeScript 5 &#160;&#183;&#160; Node.js 18+ &#160;&#183;&#160; Sıfır Bağımlılık &#160;&#183;&#160; Otomatik 429 Retry &#160;&#183;&#160; 68 Test &#160;&#183;&#160; MIT</text>
+  </g>
+
+  <!-- Çerçeve -->
+  <rect x="0.5" y="0.5" width="1199" height="339" rx="15.5" stroke="#F27A1A" stroke-opacity="0.25"/>
+</svg>

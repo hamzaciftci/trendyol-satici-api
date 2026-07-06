@@ -19,6 +19,13 @@ const client = new TrendyolClient({
 });
 
 async function main() {
+    // 0. Gecerli mensei (origin) degerlerini getir - origin alani 30.06.2026'dan itibaren ZORUNLU
+    console.log('Mensei degerleri aliniyor...');
+    const origins = await client.getOrigins();
+    if (origins.success && origins.data) {
+        console.log('Gecerli mensei degerleri:', origins.data.items.map(o => o.name).join(', '));
+    }
+
     // 1. Kategori ozelliklerini getir (v2)
     console.log('Kategori ozellikleri aliniyor...');
     const attrs = await client.getCategoryAttributesV2(411);
@@ -51,6 +58,8 @@ async function main() {
                 categoryId: 411,
                 quantity: 100,
                 stockCode: 'STK-RED-42',
+                // ZORUNLU (30 Haziran 2026'dan itibaren): gecerli degerler icin client.getOrigins()
+                origin: 'Türkiye',
                 dimensionalWeight: 2,
                 listPrice: 599.99,
                 salePrice: 449.99,
@@ -78,6 +87,7 @@ async function main() {
                 categoryId: 411,
                 quantity: 75,
                 stockCode: 'STK-BLUE-42',
+                origin: 'Türkiye', // ZORUNLU (30 Haziran 2026'dan itibaren)
                 dimensionalWeight: 2,
                 listPrice: 599.99,
                 salePrice: 449.99,

@@ -1,7 +1,7 @@
 {
 	"name": "trendyol-satici-api",
-	"version": "2.0.1",
-	"description": "Trendyol Marketplace Satıcı API'si için TypeScript client. v2 content-based ürün modeli, sipariş, iade, marka, kategori ve müşteri soruları yönetimi.",
+	"version": "3.0.0",
+	"description": "Trendyol Marketplace Satıcı API'si için TypeScript client. v2 content-based ürün modeli, origin (menşei), sipariş stream, video, Digital Goods, Yurt Dışı Aracılığı (is4P), iade, finans ve müşteri soruları yönetimi. Otomatik 429 retry/backoff destekli.",
 	"keywords": [
 		"trendyol",
 		"trendyol-api",

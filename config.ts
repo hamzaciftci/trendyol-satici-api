@@ -13,21 +13,30 @@
 import { TrendyolConfig } from './src/types';
 
 // ============================================
-// ⚠️ API BİLGİLERİNİZİ BURAYA GİRİN
+// ⚠️ API BİLGİLERİNİZİ ORTAM DEĞİŞKENLERİ İLE VERİN (ÖNERİLEN)
+//
+// .env dosyası kullanın (dotenv vb. ile yükleyin) veya ortam değişkeni tanımlayın:
+//   TRENDYOL_SUPPLIER_ID=...
+//   TRENDYOL_API_KEY=...
+//   TRENDYOL_API_SECRET=...
+//   TRENDYOL_ENVIRONMENT=production|sandbox
+//
+// ⚠️ Gerçek API bilgilerini ASLA bu dosyaya yazıp commit etmeyin.
+// (.env dosyası .gitignore içindedir.)
 // ============================================
 
 export const API_CONFIG: TrendyolConfig = {
     // Tedarikçi ID'niz (Supplier ID)
-    supplierId: 'SUPPLIER_ID_BURAYA',
-    
+    supplierId: process.env.TRENDYOL_SUPPLIER_ID ?? 'SUPPLIER_ID_BURAYA',
+
     // API Anahtarınız (API Key)
-    apiKey: 'API_KEY_BURAYA',
-    
+    apiKey: process.env.TRENDYOL_API_KEY ?? 'API_KEY_BURAYA',
+
     // API Gizli Anahtarınız (API Secret)
-    apiSecret: 'API_SECRET_BURAYA',
-    
+    apiSecret: process.env.TRENDYOL_API_SECRET ?? 'API_SECRET_BURAYA',
+
     // Ortam: 'production' (gerçek) veya 'sandbox' (test)
-    environment: 'production'
+    environment: (process.env.TRENDYOL_ENVIRONMENT as 'production' | 'sandbox') ?? 'production'
 };
 
 // ============================================

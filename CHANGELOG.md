@@ -5,6 +5,70 @@ Tüm önemli değişiklikler bu dosyada belgelenir.
 Format [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına,
 versiyonlama [Semantic Versioning](https://semver.org/lang/tr/) standardına uygundur.
 
+## [3.0.0] - 2026-07-06
+
+Trendyol resmi changelog'undaki 05.03.2026 → 26.06.2026 arasi tum guncellemeler uygulandi.
+Resmi kaynak: https://developers.trendyol.com/changelog/changelog
+
+### BREAKING (major surum nedenleri)
+- **`CreateProductV2Item.origin` artik ZORUNLU** (13.05.2026 changelog; 30 Haziran 2026 itibariyla Trendyol tarafinda zorunlu). `createProductV2()` origin olmadan hata firlatir.
+- **`sendDigitalDelivery()` resmi API'ye uyarlandi**: HTTP metodu POST→PUT, endpoint `alternative-deliver`→`alternative-delivery-digital`, istek govdesi `{ isPhoneNumber, trackingInfo, params: { digitalCode } }` bicimine cevrildi. `trackingInfo` (musteri telefonu) artik zorunlu parametre.
+- **`updateDeliveryOptionV2()` endpoint duzeltmesi**: `delivery-option-update` → `delivery-info-bulk-update` (resmi endpoint). Resmi alan adi `deliveryOptions` (cogul); eski `deliveryOption` alani geriye uyumlu olarak kabul edilip otomatik donusturulur.
+- `TrendyolClient` HTTP katmani yeniden yazildi (`src/http.ts`); varsayilan olarak 429/5xx yanitlarinda otomatik retry yapilir (`retry: false` ile kapatilabilir).
+
+### Eklendi
+- **Siparis Paketleri Stream (02.06.2026)**
+  - `getShipmentPackagesStream()` - cursor tabanli tek sayfa sorgusu (`hasMore` + `nextCursor`; totalElements/totalPages/page DONMEZ)
+  - `streamShipmentPackages()` - async iterator: `for await (const pkg of client.streamShipmentPackages({...}))`
+  - Son 3 aylik veri, 10.000 kayit limiti olmadan taranabilir
+- **getShipmentPackage 10.000 kayit limiti (02.06.2026, 8 Haziran 2026'dan itibaren)**: `getOrders()` limit asan page*size kombinasyonlarinda aciklayici hata firlatir ve stream servisine yonlendirir
+- **Origin / Mensei (13.05.2026)**
+  - `getOrigins()` - gecerli mensei degerleri lookup servisi
+  - `origin` alani: `CreateProductV2Item` (zorunlu), `UpdateUnapprovedProductV2Item`, `UpdateApprovedVariantV2Item`, `TrendyolProduct` (v1), filtre parametreleri (`UnapprovedProductFiltersV2`, `ApprovedProductFiltersV2`) ve yanit modelleri (`UnapprovedProductV2`, `ApprovedProductVariantV2`)
+  - `ProductOrigin` / `KnownOrigin` tipleri (bilinen degerler icin autocomplete)
+  - Attribute uzerinden mensei gonderimi deprecated olarak isaretlendi
+- **Yurt Disi Araciligi / 4P (20.04.2026, Romanya)**
+  - `TrendyolOrder.is4P` alani (webhook ve getShipmentPackages)
+  - `getCommonLabelsWithProductLabels()` - AB Urun Etiketi & Kargo Etiketi servisi (PDF/ZPL)
+  - is4P siparislerde fatura adresi / iade musteri adinin "DSM Grup Danismanlik" donebilecegi tip dokumantasyonuna eklendi
+  - Ornek: `examples/yurtdisi-araciligi-is4p.ts`
+- **Urun Video Servisleri (08.04.2026)**
+  - `createProductVideo()` - video yukleme (validasyonlar: title 3-50, description ≤500, URL formati, max 100 contentId)
+  - `getProductVideos()` - listeleme / islem & onay durumu takibi (IN_PROGRESS/SUCCESS/FAILED, isApproved)
+  - Ornek: `examples/video-yukleme.ts`
+- **Siparis alan degisiklikleri (02.04.2026 + 25.02.2026)**
+  - Yeni alanlar: `shipmentNumber`, `is4P`, `commercial`, `micro`, `3pByTrendyol`, `invoiceStatus`, `etgbNo`, `etgbDate`, `createdBy`, `originPackageIds`
+  - Satir seviyesi yeni alanlar: `cancelledBy`, `cancelReason`, `cancelReasonCode`, `productOrigin`, `commission`
+  - `OrderFilters.shipmentPackageIds` dizi destegi (max 50 ID)
+- **Finans - Platform Hizmet Bedeli (18.03.2026)**
+  - `OtherFinancialsFilters.transactionSubType` (`'PlatformServiceFee'`)
+  - Validasyon: yalnizca `DeductionInvoices` ile birlikte kullanilabilir; aksi halde aciklayici hata
+- **Soru & Cevap servis limitleri (17.03.2026)**
+  - `rateLimiting: true` config'i ile istemci tarafi rate limiter (soru cekme 1000/dk, cevaplama 500/dk)
+  - `RateLimiter` sinifi ve `TRENDYOL_RATE_LIMITS` sabitleri disa acildi
+- **Digital Goods yardimcilari (16.03.2026)**
+  - `isDigitalGoodsOrder()`, `getDigitalGoodsLines()` (hem client metodu hem standalone util)
+  - `isDigitalGoodsBusinessUnitError()` - `digital.good.business.unit.not.valid` hatasini programatik yakalama
+  - Ornek: `examples/digital-goods-teslimat.ts`
+- **Stage Musteri Sorusu Olusturma (26.06.2026)**
+  - `createStageQuestion()` - yalnizca `environment: 'sandbox'` istemcilerde calisir (production'da SDK hata firlatir)
+  - Ornek: `examples/stage-soru-olusturma.ts`
+- **HTTP katmani (`src/http.ts`)**
+  - Timeout, 429/5xx exponential backoff retry, `Retry-After` basligi destegi
+  - JSON parse hatasi yonetimi, Trendyol hata govdesi normalize (`ApiResponse.errors[]`)
+  - User-Agent surumu package.json'dan okunur
+  - Basic auth basligi yalnizca istek aninda uretilir; hata mesajlarina credential sizmasi engellenir
+  - `TrendyolConfig.timeout`, `TrendyolConfig.retry` ayarlari
+
+### Degistirildi
+- `getOrders()` / `getRecentOrders()` 30 gun siniri hata mesajlari stream servisine yonlendirme icerir (05.03.2026)
+- `getQuestions()` / `answerQuestion()` JSDoc'larina resmi rate limitler eklendi
+- README v2 + yeni servisler one cikarilarak guncellendi
+
+### Notlar
+- v1 urun servisleri (`getProducts`, `getProductByBarcode`, `getCategoryAttributes`) `@deprecated` olarak isaretli durumda; **10 Agustos 2026'da kapanacaktir**. v2 metodlarina gecin.
+- Menşei deger formati (ulke adi vs kod) icin resmi dokumandaki belirsizlik `ProductOrigin` tipinde TODO olarak belgelendi; `getOrigins()` ciktisini esas alin.
+
 ## [2.0.1] - 2026-03-28
 
 ### Duzeltildi

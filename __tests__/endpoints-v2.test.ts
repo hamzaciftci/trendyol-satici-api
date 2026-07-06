@@ -49,9 +49,9 @@ describe('V2 Endpoint Builders', () => {
             .toBe('/integration/product/sellers/123456/products/variant-bulk-update');
     });
 
-    test('buildUpdateDeliveryOptionV2Endpoint', () => {
+    test('buildUpdateDeliveryOptionV2Endpoint (resmi endpoint: delivery-info-bulk-update)', () => {
         expect(buildUpdateDeliveryOptionV2Endpoint(sellerId))
-            .toBe('/integration/product/sellers/123456/products/delivery-option-update');
+            .toBe('/integration/product/sellers/123456/products/delivery-info-bulk-update');
     });
 
     test('buildCategoryAttributesV2Endpoint', () => {

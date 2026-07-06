@@ -71,6 +71,7 @@ describe('createProductV2', () => {
                 categoryId: 411,
                 quantity: 100,
                 stockCode: 'STK-001',
+                origin: 'Türkiye',
                 dimensionalWeight: 2,
                 listPrice: 199.99,
                 salePrice: 149.99,
@@ -395,7 +396,8 @@ describe('updateApprovedVariantV2', () => {
 describe('updateDeliveryOptionV2', () => {
     test('basarili teslimat bilgisi guncelleme', async () => {
         const port = await createMockServer({
-            'POST /integration/product/sellers/100/products/delivery-option-update': {
+            // DÜZELTME (v3.0.0): resmi endpoint delivery-info-bulk-update
+            'POST /integration/product/sellers/100/products/delivery-info-bulk-update': {
                 status: 200,
                 body: { batchRequestId: 'batch-delivery-001' },
             },
@@ -563,6 +565,7 @@ describe('V2 Error Handling', () => {
                 categoryId: 1,
                 quantity: 1,
                 stockCode: 'X',
+                origin: 'Türkiye',
                 dimensionalWeight: 1,
                 listPrice: 10,
                 salePrice: 10,
@@ -599,6 +602,7 @@ describe('V2 Error Handling', () => {
                 categoryId: 1,
                 quantity: 1,
                 stockCode: 'X',
+                origin: 'Türkiye',
                 dimensionalWeight: 1,
                 listPrice: 5,
                 salePrice: 10,

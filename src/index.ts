@@ -32,3 +32,7 @@ export { TrendyolClient } from './client';
 export * from './types';
 export * from './endpoints';
 export * from './utils';
+export { HttpClient, normalizeTrendyolError } from './http';
+export type { HttpMethod, HttpRequestOptions, HttpClientOptions } from './http';
+export { RateLimiter, TRENDYOL_RATE_LIMITS, sleep } from './rate-limit';
+export { SDK_VERSION, SDK_USER_AGENT } from './version';

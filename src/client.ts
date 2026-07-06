@@ -6,8 +6,9 @@
  * @see https://github.com/hamzaciftci/trendyol-satici-api
  */
 
-import * as https from 'https';
-import * as http from 'http';
+import { HttpClient, HttpRequestOptions } from './http';
+import { RateLimiter, TRENDYOL_RATE_LIMITS } from './rate-limit';
+import { SDK_USER_AGENT } from './version';
 import {
     TrendyolConfig,
     ApiResponse,
@@ -48,6 +49,22 @@ import {
     CategoryAttributeValuesFiltersV2,
     SendDigitalDeliveryRequest,
     SendDigitalDeliveryResponse,
+    // Stream (02.06.2026)
+    ShipmentPackagesStreamFilters,
+    ShipmentPackagesStreamResponse,
+    // Video (08.04.2026)
+    CreateProductVideoRequest,
+    CreateProductVideoResponse,
+    ProductVideoFilters,
+    ProductVideoListResponse,
+    // Stage soru (26.06.2026)
+    CreateStageQuestionRequest,
+    CreateStageQuestionResponse,
+    // Menşei (13.05.2026)
+    OriginListResponse,
+    // AB Etiket / 4P (20.04.2026)
+    ProductLabelFormat,
+    CommonLabelWithProductLabel,
 } from './types';
 import {
     BASE_URLS,
@@ -74,6 +91,12 @@ import {
     buildCategoryAttributesV2Endpoint,
     buildCategoryAttributeValuesV2Endpoint,
     buildDigitalDeliverEndpoint,
+    // Yeni servisler
+    buildOrdersStreamEndpoint,
+    buildCreateStageQuestionEndpoint,
+    buildVideosEndpoint,
+    buildOriginsEndpoint,
+    buildCommonLabelsWithProductLabelsEndpoint,
 } from './endpoints';
 import {
     buildQueryString,
@@ -81,7 +104,10 @@ import {
     extractContent,
     dateToTimestamp,
     validateRequired,
+    isDigitalGoodsOrder,
+    getDigitalGoodsLines,
 } from './utils';
+import type { TrendyolOrderLine } from './types';
 
 /**
  * Trendyol Marketplace API Client
@@ -97,19 +123,29 @@ import {
  * const urunler = await client.getProducts({ size: 10 });
  * ```
  */
-/** Paket versiyonu */
-const PACKAGE_VERSION = '2.0.1';
-
 /** Default timeout (ms) */
 const DEFAULT_TIMEOUT = 30000;
 
-export class TrendyolClient {
-    private config: Required<TrendyolConfig>;
-    private baseUrl: string;
-    private authHeader: string;
-    private timeout: number;
+/** getShipmentPackages ile erişilebilecek maksimum kayıt sayısı (02.06.2026 changelog, 8 Haziran 2026'dan itibaren) */
+const MAX_ORDER_QUERY_RESULT = 10_000;
 
-    constructor(config: TrendyolConfig, timeout: number = DEFAULT_TIMEOUT) {
+/** getShipmentPackages maksimum geriye dönük sorgu penceresi (gün) - 05.03.2026 changelog */
+const MAX_ORDER_DAYS = 30;
+
+export class TrendyolClient {
+    private config: TrendyolConfig & { environment: 'production' | 'sandbox' };
+    private baseUrl: string;
+    private http: HttpClient;
+
+    /** Opsiyonel istemci tarafı rate limiter'lar (config.rateLimiting=true ise) */
+    private questionsGetLimiter?: RateLimiter;
+    private questionsAnswerLimiter?: RateLimiter;
+
+    /**
+     * @param config İstemci ayarları
+     * @param timeout (Geriye uyumluluk) timeout ms — config.timeout tercih edilir
+     */
+    constructor(config: TrendyolConfig, timeout?: number) {
         this.config = {
             ...config,
             environment: config.environment || 'production',
@@ -119,115 +155,40 @@ export class TrendyolClient {
             ? BASE_URLS.SANDBOX
             : BASE_URLS.PRODUCTION;
 
-        const credentials = Buffer.from(
-            `${this.config.apiKey}:${this.config.apiSecret}`
-        ).toString('base64');
-        this.authHeader = `Basic ${credentials}`;
-        this.timeout = timeout;
+        this.http = new HttpClient({
+            apiKey: this.config.apiKey,
+            apiSecret: this.config.apiSecret,
+            timeout: this.config.timeout ?? timeout ?? DEFAULT_TIMEOUT,
+            retry: this.config.retry,
+            userAgent: SDK_USER_AGENT,
+        });
+
+        if (this.config.rateLimiting) {
+            this.questionsGetLimiter = new RateLimiter(TRENDYOL_RATE_LIMITS.QUESTIONS_GET_PER_MINUTE);
+            this.questionsAnswerLimiter = new RateLimiter(TRENDYOL_RATE_LIMITS.QUESTIONS_ANSWER_PER_MINUTE);
+        }
     }
 
     // ============================================
     // PRIVATE HTTP METHODS
+    // (HTTP katmanı: timeout, 429/5xx retry, exponential backoff,
+    //  Retry-After desteği, hata normalize — bkz. src/http.ts)
     // ============================================
 
-    private async request<T>(
-        method: 'GET' | 'POST' | 'PUT' | 'DELETE',
-        endpoint: string,
-        body?: any
-    ): Promise<ApiResponse<T>> {
-        return new Promise((resolve) => {
-            const url = new URL(this.baseUrl + endpoint);
-            const isHttps = url.protocol === 'https:';
-            const httpModule = isHttps ? https : http;
-
-            const options: https.RequestOptions = {
-                hostname: url.hostname,
-                port: url.port || (isHttps ? 443 : 80),
-                path: url.pathname + url.search,
-                method,
-                timeout: this.timeout,
-                headers: {
-                    'Authorization': this.authHeader,
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'User-Agent': `TrendyolSaticiAPI/${PACKAGE_VERSION}`,
-                },
-            };
-
-            const req = httpModule.request(options, (res) => {
-                let data = '';
-
-                res.on('data', (chunk) => {
-                    data += chunk;
-                });
-
-                res.on('end', () => {
-                    try {
-                        const parsedData = data ? JSON.parse(data) : null;
-                        
-                        if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
-                            resolve({
-                                success: true,
-                                statusCode: res.statusCode,
-                                data: parsedData,
-                            });
-                        } else {
-                            resolve({
-                                success: false,
-                                statusCode: res.statusCode || 500,
-                                error: parsedData?.message || parsedData?.error || `HTTP ${res.statusCode}`,
-                                data: parsedData,
-                            });
-                        }
-                    } catch (parseError) {
-                        resolve({
-                            success: false,
-                            statusCode: res.statusCode || 500,
-                            error: `Parse error: ${data}`,
-                        });
-                    }
-                });
-            });
-
-            req.on('error', (error) => {
-                resolve({
-                    success: false,
-                    statusCode: 0,
-                    error: error.message,
-                });
-            });
-
-            req.on('timeout', () => {
-                req.destroy();
-                resolve({
-                    success: false,
-                    statusCode: 0,
-                    error: `Request timeout after ${this.timeout}ms`,
-                });
-            });
-
-            if (body) {
-                req.write(JSON.stringify(body));
-            }
-
-            req.end();
-        });
+    private async get<T>(endpoint: string, options?: HttpRequestOptions): Promise<ApiResponse<T>> {
+        return this.http.request<T>('GET', this.baseUrl + endpoint, undefined, options);
     }
 
-    private async get<T>(endpoint: string): Promise<ApiResponse<T>> {
-        return this.request<T>('GET', endpoint);
+    private async post<T>(endpoint: string, body?: unknown, options?: HttpRequestOptions): Promise<ApiResponse<T>> {
+        return this.http.request<T>('POST', this.baseUrl + endpoint, body, options);
     }
 
-    private async post<T>(endpoint: string, body?: any): Promise<ApiResponse<T>> {
-        return this.request<T>('POST', endpoint, body);
+    private async put<T>(endpoint: string, body?: unknown, options?: HttpRequestOptions): Promise<ApiResponse<T>> {
+        return this.http.request<T>('PUT', this.baseUrl + endpoint, body, options);
     }
 
-    private async put<T>(endpoint: string, body?: any): Promise<ApiResponse<T>> {
-        return this.request<T>('PUT', endpoint, body);
-    }
-
-    private async delete<T>(endpoint: string): Promise<ApiResponse<T>> {
-        return this.request<T>('DELETE', endpoint);
+    private async delete<T>(endpoint: string, options?: HttpRequestOptions): Promise<ApiResponse<T>> {
+        return this.http.request<T>('DELETE', this.baseUrl + endpoint, undefined, options);
     }
 
     // ============================================
@@ -319,7 +280,16 @@ export class TrendyolClient {
     // ============================================
 
     /**
-     * Siparişleri listele
+     * Siparişleri (sipariş paketlerini) listele — getShipmentPackages
+     *
+     * ⚠️ Servis limitleri:
+     * - Maksimum 30 günlük geçmiş sorgulanabilir (05.03.2026 changelog).
+     * - Maksimum erişilebilir kayıt sayısı 10.000'dir (02.06.2026 changelog,
+     *   8 Haziran 2026'dan itibaren); limit aşan istekler 429 alır.
+     *
+     * 30 günden eski veriler veya 10.000+ kayıtlık büyük taramalar için
+     * cursor tabanlı {@link streamShipmentPackages} / {@link getShipmentPackagesStream}
+     * servisini kullanın (son 3 aylık veri).
      */
     async getOrders(filters: OrderFilters = {}): Promise<ApiResponse<TrendyolOrder[]>> {
         const pagination = buildPaginationParams(filters.page, filters.size);
@@ -329,7 +299,12 @@ export class TrendyolClient {
         if (filters.orderNumber) params.orderNumber = filters.orderNumber;
         if (filters.orderByField) params.orderByField = filters.orderByField;
         if (filters.orderByDirection) params.orderByDirection = filters.orderByDirection;
-        
+        if (filters.shipmentPackageIds !== undefined) {
+            params.shipmentPackageIds = Array.isArray(filters.shipmentPackageIds)
+                ? filters.shipmentPackageIds.join(',')
+                : filters.shipmentPackageIds;
+        }
+
         if (filters.startDate) {
             params.startDate = typeof filters.startDate === 'string'
                 ? dateToTimestamp(filters.startDate)
@@ -341,12 +316,24 @@ export class TrendyolClient {
                 : filters.endDate;
         }
 
-        const MAX_ORDER_DAYS = 30;
         const maxLookback = Date.now() - (MAX_ORDER_DAYS * 24 * 60 * 60 * 1000);
         if (params.startDate && params.startDate < maxLookback) {
             throw new Error(
-                `startDate en fazla ${MAX_ORDER_DAYS} gün geriye gidebilir. ` +
-                `Trendyol API 5 Mart 2026 itibarıyla maksimum 30 günlük sipariş verisini desteklemektedir.`
+                `startDate en fazla ${MAX_ORDER_DAYS} gün geriye gidebilir ` +
+                `(Trendyol, 5 Mart 2026 itibarıyla bu serviste maksimum 30 günlük sipariş verisini destekler). ` +
+                `Daha eski / büyük hacimli veri için son 3 aylık siparişleri cursor ile tarayan ` +
+                `streamShipmentPackages() servisini kullanın.`
+            );
+        }
+
+        // 10.000 kayıt limiti (02.06.2026): page*size ile erişilecek kayıt sayısı sınırı aşmasın
+        const page = typeof params.page === 'number' ? params.page : 0;
+        const size = typeof params.size === 'number' ? params.size : 200;
+        if ((page + 1) * size > MAX_ORDER_QUERY_RESULT) {
+            throw new Error(
+                `getOrders ile maksimum ${MAX_ORDER_QUERY_RESULT} kayda erişilebilir ` +
+                `(8 Haziran 2026 itibarıyla; page=${page}, size=${size} bu sınırı aşıyor ve 429 hatası döner). ` +
+                `Büyük veri taramaları için streamShipmentPackages() servisini kullanın.`
             );
         }
 
@@ -365,12 +352,15 @@ export class TrendyolClient {
 
     /**
      * Son X günün siparişlerini getir
+     *
+     * Maksimum 30 gün desteklenir; daha eski veri için {@link streamShipmentPackages}.
      */
     async getRecentOrders(days: number = 7, size: number = 50): Promise<ApiResponse<TrendyolOrder[]>> {
-        if (days > 30) {
+        if (days > MAX_ORDER_DAYS) {
             throw new Error(
-                `getRecentOrders maksimum 30 gün destekler. ` +
-                `Trendyol API 5 Mart 2026 itibarıyla maksimum 30 günlük sipariş verisini desteklemektedir.`
+                `getRecentOrders maksimum ${MAX_ORDER_DAYS} gün destekler ` +
+                `(Trendyol, 5 Mart 2026 itibarıyla maksimum 30 günlük sipariş verisini destekler). ` +
+                `Son 3 aya kadar veri için streamShipmentPackages() servisini kullanın.`
             );
         }
 
@@ -385,32 +375,139 @@ export class TrendyolClient {
     }
 
     // ============================================
+    // SİPARİŞ PAKETLERİ STREAM (YENİ - 02.06.2026)
+    // Cursor tabanlı; klasik pagination alanları (totalElements/totalPages/page) dönmez.
+    // Tam tarama, periyodik polling ve veri dışa aktarımı için tasarlanmıştır.
+    // Son 3 aylık veriye erişim sağlar; 10.000 kayıt limiti yoktur.
+    // @see https://developers.trendyol.com/reference/getshipmentpackagesstream
+    // ============================================
+
+    /**
+     * Sipariş Paketleri Stream — tek sayfa (cursor tabanlı)
+     *
+     * Yanıttaki `hasMore` true ise `nextCursor` değeri ile sonraki sayfa çekilir.
+     * Veriler lastModifiedDate DESC (yeniden eskiye) sıralı döner.
+     *
+     * Tüm sayfaları otomatik dolaşmak için {@link streamShipmentPackages} kullanın.
+     *
+     * @example
+     * ```typescript
+     * let cursor: string | undefined;
+     * do {
+     *     const res = await client.getShipmentPackagesStream({ size: 200, nextCursor: cursor });
+     *     if (!res.success || !res.data) break;
+     *     process(res.data.content);
+     *     cursor = res.data.hasMore ? res.data.nextCursor : undefined;
+     * } while (cursor);
+     * ```
+     */
+    async getShipmentPackagesStream(
+        filters: ShipmentPackagesStreamFilters = {}
+    ): Promise<ApiResponse<ShipmentPackagesStreamResponse>> {
+        const params: Record<string, any> = {};
+
+        if (filters.size !== undefined) params.size = Math.min(filters.size, 200);
+        if (filters.nextCursor) params.nextCursor = filters.nextCursor;
+        if (filters.packageItemStatuses) {
+            params.packageItemStatuses = Array.isArray(filters.packageItemStatuses)
+                ? filters.packageItemStatuses.join(',')
+                : filters.packageItemStatuses;
+        }
+        if (filters.lastModifiedStartDate !== undefined) params.lastModifiedStartDate = filters.lastModifiedStartDate;
+        if (filters.lastModifiedEndDate !== undefined) params.lastModifiedEndDate = filters.lastModifiedEndDate;
+
+        const endpoint = buildOrdersStreamEndpoint(this.config.supplierId) + buildQueryString(params);
+        return this.get<ShipmentPackagesStreamResponse>(endpoint);
+    }
+
+    /**
+     * Sipariş Paketleri Stream — async iterator
+     *
+     * Cursor sayfalamasını otomatik yönetir; paketleri tek tek yield eder.
+     * Büyük veri taramaları (10.000+ kayıt, son 3 ay) için önerilen yöntemdir.
+     *
+     * @param filters Filtreler (nextCursor otomatik yönetilir, elle vermeyin)
+     * @throws İstek başarısız olursa hata fırlatır (statusCode + mesaj içerir)
+     *
+     * @example
+     * ```typescript
+     * for await (const pkg of client.streamShipmentPackages({ packageItemStatuses: 'Delivered' })) {
+     *     console.log(pkg.shipmentPackageId, pkg.orderNumber);
+     * }
+     * ```
+     */
+    async *streamShipmentPackages(
+        filters: Omit<ShipmentPackagesStreamFilters, 'nextCursor'> = {}
+    ): AsyncGenerator<TrendyolOrder, void, undefined> {
+        let cursor: string | undefined;
+
+        do {
+            const response = await this.getShipmentPackagesStream({
+                ...filters,
+                nextCursor: cursor,
+            });
+
+            if (!response.success || !response.data) {
+                throw new Error(
+                    `streamShipmentPackages başarısız (HTTP ${response.statusCode}): ${response.error ?? 'bilinmeyen hata'}`
+                );
+            }
+
+            for (const pkg of response.data.content ?? []) {
+                yield pkg;
+            }
+
+            cursor = response.data.hasMore ? response.data.nextCursor : undefined;
+        } while (cursor);
+    }
+
+    // ============================================
     // DIGITAL GOODS - ALTERNATİF TESLİMAT
     // Güncelleme: businessUnit="Digital Goods" siparişler için dijital kod gönderimi
     // @see https://developers.trendyol.com/docs/alternatif-teslimat-i%CC%87le-g%C3%B6nderim
     // ============================================
 
     /**
+     * Bir sipariş paketi Digital Goods siparişi mi?
+     *
+     * Satırlardan en az biri `businessUnit === "Digital Goods"` ise true döner.
+     * ⚠️ Digital Goods siparişlerde müşteri telefon numarası null gelir.
+     */
+    isDigitalGoodsOrder(order: TrendyolOrder): boolean {
+        return isDigitalGoodsOrder(order);
+    }
+
+    /**
+     * Bir sipariş paketinin Digital Goods satırlarını döndürür.
+     */
+    getDigitalGoodsLines(order: TrendyolOrder): TrendyolOrderLine[] {
+        return getDigitalGoodsLines(order);
+    }
+
+    /**
      * Alternatif Teslimat ile Dijital Ürün Gönder
      *
+     * Resmi endpoint: PUT .../shipment-packages/{packageId}/alternative-delivery-digital
      * Yalnızca sipariş satırında `businessUnit === "Digital Goods"` olan paketler için kullanılabilir.
      * Gönderilen dijital kod Trendyol tarafından doğrudan müşteriye iletilir.
      *
-     * ⚠️ `businessUnit` "Digital Goods" olmayan paketlerde "digital.good.business.unit.not.valid" hatası döner.
-     * ⚠️ "Digital Goods" siparişlerde müşteri telefon numarası null gelir.
+     * ⚠️ `businessUnit` "Digital Goods" olmayan paketlerde
+     *    "digital.good.business.unit.not.valid" hatası döner (yanıtın `errors[].key`
+     *    alanından programatik olarak yakalanabilir).
+     * ⚠️ "Digital Goods" siparişlerde müşteri telefon numarası null gelir;
+     *    bu yüzden `trackingInfo` (müşteri telefonu) istek gövdesinde zorunludur.
      *
      * @param shipmentPackageId Paket ID
-     * @param data Dijital kod içeren istek
+     * @param data Dijital kod + iletişim bilgisi
      *
      * @example
      * ```typescript
-     * // Önce paketin businessUnit alanını kontrol et
      * const orders = await client.getRecentOrders(7);
      * for (const order of orders.data ?? []) {
-     *     const isDigital = order.lines?.some(l => l.businessUnit === 'Digital Goods');
-     *     if (isDigital && order.shipmentPackageId) {
+     *     if (client.isDigitalGoodsOrder(order) && order.shipmentPackageId) {
      *         await client.sendDigitalDelivery(order.shipmentPackageId, {
-     *             digitalCode: 'XXXX-YYYY-ZZZZ'
+     *             digitalCode: 'XXXX-YYYY-ZZZZ',
+     *             trackingInfo: '5551112233',
      *         });
      *     }
      * }
@@ -422,8 +519,22 @@ export class TrendyolClient {
     ): Promise<ApiResponse<SendDigitalDeliveryResponse>> {
         validateRequired(shipmentPackageId, 'shipmentPackageId');
         validateRequired(data.digitalCode, 'digitalCode');
+        validateRequired(data.trackingInfo, 'trackingInfo');
+
+        if (data.digitalCode.length < 6 || data.digitalCode.length > 120) {
+            throw new Error('digitalCode 6-120 karakter arasında olmalıdır');
+        }
+
         const endpoint = buildDigitalDeliverEndpoint(this.config.supplierId, shipmentPackageId);
-        return this.post<SendDigitalDeliveryResponse>(endpoint, data);
+        // Resmi istek gövdesi biçimi
+        const body = {
+            isPhoneNumber: data.isPhoneNumber ?? true,
+            trackingInfo: data.trackingInfo,
+            params: {
+                digitalCode: data.digitalCode,
+            },
+        };
+        return this.put<SendDigitalDeliveryResponse>(endpoint, body);
     }
 
     // ============================================
@@ -512,8 +623,16 @@ export class TrendyolClient {
 
     /**
      * Müşteri sorularını listele
+     *
+     * ⚠️ Servis limiti: 1.000 istek/dakika (17.03.2026 changelog, 27 Mart 2026'dan
+     * itibaren uygulanır). Limit aşımında 429 döner; SDK varsayılan olarak
+     * exponential backoff ile yeniden dener. `rateLimiting: true` config'i ile
+     * istemci tarafı bekleme de aktifleştirilebilir.
      */
     async getQuestions(filters: QuestionFilters = {}): Promise<ApiResponse<TrendyolQuestion[]>> {
+        if (this.questionsGetLimiter) {
+            await this.questionsGetLimiter.acquire();
+        }
         const pagination = buildPaginationParams(filters.page, filters.size);
         const params: Record<string, any> = { ...pagination };
 
@@ -558,13 +677,78 @@ export class TrendyolClient {
 
     /**
      * Müşteri sorusunu cevapla
+     *
+     * ⚠️ Servis limiti: 500 istek/dakika (17.03.2026 changelog, 27 Mart 2026'dan
+     * itibaren uygulanır). Limit aşımında 429 döner; SDK varsayılan olarak
+     * exponential backoff ile yeniden dener. `rateLimiting: true` config'i ile
+     * istemci tarafı bekleme de aktifleştirilebilir.
      */
     async answerQuestion(answer: QuestionAnswer): Promise<ApiResponse<any>> {
         validateRequired(answer.questionId, 'questionId');
         validateRequired(answer.text, 'text');
 
+        if (this.questionsAnswerLimiter) {
+            await this.questionsAnswerLimiter.acquire();
+        }
+
         const endpoint = buildQuestionAnswerEndpoint(this.config.supplierId, answer.questionId);
         return this.post(endpoint, { text: answer.text });
+    }
+
+    /**
+     * Stage Ortamda Test Müşteri Sorusu Oluştur (YENİ - 26.06.2026)
+     *
+     * Soru & cevap entegrasyonunu test etmek için stage test satıcısı ürünlerine
+     * ürün sorusu oluşturur. Oluşturulan sorular değerlendirme sonrası yayınlanır.
+     *
+     * ⚠️ Bu servis YALNIZCA stage (sandbox) ortamında çalışır.
+     * `environment: 'sandbox'` olmayan istemcilerde SDK hata fırlatır.
+     *
+     * @param data Soru oluşturma isteği
+     * @returns questionId içeren yanıt
+     *
+     * @example
+     * ```typescript
+     * const stageClient = new TrendyolClient({
+     *     supplierId: 'STAGE_SATICI_ID',
+     *     apiKey: 'STAGE_API_KEY',
+     *     apiSecret: 'STAGE_API_SECRET',
+     *     environment: 'sandbox',
+     * });
+     *
+     * const result = await stageClient.createStageQuestion({
+     *     text: 'Bu ürünün kumaşı pamuk mu?',
+     *     contentId: 2397814,
+     *     userId: 4147346,
+     *     userFullName: 'Test Kullanıcı',
+     *     showUserName: false,
+     *     channelId: 1,
+     * });
+     * console.log('Soru ID:', result.data?.questionId);
+     * ```
+     *
+     * @see https://developers.trendyol.com/docs/stage-ortamda-müşteri-sorusu-oluşturma
+     */
+    async createStageQuestion(
+        data: CreateStageQuestionRequest
+    ): Promise<ApiResponse<CreateStageQuestionResponse>> {
+        if (this.config.environment !== 'sandbox') {
+            throw new Error(
+                'createStageQuestion yalnızca stage (sandbox) ortamında kullanılabilir. ' +
+                "İstemciyi environment: 'sandbox' ile oluşturun. " +
+                'Bu servis production ortamında mevcut değildir (26.06.2026 changelog).'
+            );
+        }
+
+        validateRequired(data.text, 'text');
+        validateRequired(data.contentId, 'contentId');
+        validateRequired(data.userId, 'userId');
+        if (data.showUserName === undefined || data.showUserName === null) {
+            throw new Error('Required parameter "showUserName" is missing or empty');
+        }
+
+        const endpoint = buildCreateStageQuestionEndpoint(this.config.supplierId);
+        return this.post<CreateStageQuestionResponse>(endpoint, data);
     }
 
     // ============================================
@@ -754,6 +938,15 @@ export class TrendyolClient {
      *     endDate: 1707004800000,
      *     paymentDate: 1707091200000
      * });
+     *
+     * // Platform Hizmet Bedeli faturalarını filtreleme (YENİ - 18.03.2026)
+     * // transactionSubType yalnızca DeductionInvoices ile birlikte kullanılabilir.
+     * const platformBedelleri = await client.getOtherFinancials({
+     *     transactionType: 'DeductionInvoices',
+     *     transactionSubType: 'PlatformServiceFee',
+     *     startDate: 1706745600000,
+     *     endDate: 1707004800000
+     * });
      * ```
      */
     async getOtherFinancials(filters: OtherFinancialsFilters): Promise<ApiResponse<OtherFinancialsRecord[]>> {
@@ -761,6 +954,23 @@ export class TrendyolClient {
             startDate: filters.startDate,
             endDate: filters.endDate,
         };
+
+        // transactionSubType (YENİ - 18.03.2026): yalnızca DeductionInvoices ile geçerli
+        if (filters.transactionSubType) {
+            const hasDeductionInvoices =
+                filters.transactionType === 'DeductionInvoices' ||
+                (filters.transactionTypes?.includes('DeductionInvoices') ?? false);
+
+            if (!hasDeductionInvoices) {
+                throw new Error(
+                    `transactionSubType="${filters.transactionSubType}" yalnızca ` +
+                    `transactionType=DeductionInvoices (veya transactionTypes içinde ` +
+                    `DeductionInvoices) ile birlikte kullanılabilir (18.03.2026 changelog). ` +
+                    `Örnek: { transactionType: 'DeductionInvoices', transactionSubType: 'PlatformServiceFee', ... }`
+                );
+            }
+            params.transactionSubType = filters.transactionSubType;
+        }
 
         // transactionTypes (çoklu) veya transactionType (tekli)
         if (filters.transactionTypes && filters.transactionTypes.length > 0) {
@@ -829,6 +1039,18 @@ export class TrendyolClient {
      */
     async createProductV2(data: CreateProductV2Request): Promise<ApiResponse<BatchRequestResponse>> {
         validateRequired(data.items, 'items');
+
+        // origin: 30 Haziran 2026 itibarıyla ZORUNLU (13.05.2026 changelog)
+        const missingOrigin = data.items.findIndex((item) => !item.origin);
+        if (missingOrigin !== -1) {
+            throw new Error(
+                `items[${missingOrigin}].origin eksik: "origin" (menşei) alanı 30 Haziran 2026 ` +
+                `itibarıyla zorunludur (13.05.2026 changelog). Geçerli değerleri ` +
+                `client.getOrigins() servisi ile alabilirsiniz. ` +
+                `NOT: attributes[] içinden menşei gönderimi deprecated'dır.`
+            );
+        }
+
         const endpoint = buildCreateProductV2Endpoint(this.config.supplierId);
         return this.post<BatchRequestResponse>(endpoint, data);
     }
@@ -890,6 +1112,7 @@ export class TrendyolClient {
         if (filters.stockCode) params.stockCode = filters.stockCode;
         if (filters.productMainId) params.productMainId = filters.productMainId;
         if (filters.brandIds) params.brandIds = filters.brandIds.join(',');
+        if (filters.origin) params.origin = filters.origin;
         if (filters.status) params.status = filters.status;
         if (filters.nextPageToken) params.nextPageToken = filters.nextPageToken;
 
@@ -936,6 +1159,7 @@ export class TrendyolClient {
         if (filters.stockCode) params.stockCode = filters.stockCode;
         if (filters.productMainId) params.productMainId = filters.productMainId;
         if (filters.brandIds) params.brandIds = filters.brandIds.join(',');
+        if (filters.origin) params.origin = filters.origin;
         if (filters.status) params.status = filters.status;
         if (filters.contentId) params.contentId = filters.contentId;
         if (filters.nextPageToken) params.nextPageToken = filters.nextPageToken;
@@ -1033,6 +1257,10 @@ export class TrendyolClient {
      *
      * Ürünlerin teslimat seçeneklerini günceller (teslimat süresi, hızlı teslimat tipi).
      *
+     * DÜZELTME (v3.0.0): Resmi endpoint "delivery-info-bulk-update" olarak düzeltildi
+     * ve resmi API alan adı `deliveryOptions` (çoğul) kullanılır. Geriye uyumluluk için
+     * `deliveryOption` (tekil) da kabul edilir ve otomatik dönüştürülür.
+     *
      * @param data Güncelleme isteği (max 1.000 ürün)
      * @returns batchRequestId içeren yanıt
      *
@@ -1041,7 +1269,7 @@ export class TrendyolClient {
      * const result = await client.updateDeliveryOptionV2({
      *     items: [{
      *         barcode: '1234567890',
-     *         deliveryOption: {
+     *         deliveryOptions: {
      *             deliveryDuration: 1,
      *             fastDeliveryType: 'SAME_DAY_SHIPPING'
      *         }
@@ -1053,8 +1281,18 @@ export class TrendyolClient {
         data: UpdateDeliveryOptionV2Request
     ): Promise<ApiResponse<BatchRequestResponse>> {
         validateRequired(data.items, 'items');
+
+        // Resmi API alanı `deliveryOptions` (çoğul); eski `deliveryOption` alanını dönüştür
+        const items = data.items.map((item, index) => {
+            const deliveryOptions = item.deliveryOptions ?? item.deliveryOption;
+            if (!deliveryOptions) {
+                throw new Error(`items[${index}].deliveryOptions eksik (teslimat bilgisi zorunludur)`);
+            }
+            return { barcode: item.barcode, deliveryOptions };
+        });
+
         const endpoint = buildUpdateDeliveryOptionV2Endpoint(this.config.supplierId);
-        return this.post<BatchRequestResponse>(endpoint, data);
+        return this.post<BatchRequestResponse>(endpoint, { items });
     }
 
     // ============================================
@@ -1121,6 +1359,161 @@ export class TrendyolClient {
 
         const endpoint = buildCategoryAttributeValuesV2Endpoint(categoryId, attributeId) + buildQueryString(params);
         return this.get<PaginatedResponseV2<CategoryAttributeValueV2>>(endpoint);
+    }
+
+    // ============================================
+    // MENŞEİ (ORIGIN) İŞLEMLERİ (YENİ - 13.05.2026)
+    // ============================================
+
+    /**
+     * Geçerli Menşei (Origin) Değerlerini Getir
+     *
+     * Ürün payload'larındaki `origin` alanı için geçerli değerlerin listesini döner.
+     * origin alanı 30 Haziran 2026 itibarıyla zorunludur.
+     *
+     * @example
+     * ```typescript
+     * const origins = await client.getOrigins();
+     * origins.data?.items.forEach(o => console.log(o.name)); // "Türkiye", "Çin", ...
+     * ```
+     *
+     * @see https://developers.trendyol.com/docs/ürün-menşei-değerleri
+     */
+    async getOrigins(): Promise<ApiResponse<OriginListResponse>> {
+        const endpoint = buildOriginsEndpoint(this.config.supplierId);
+        return this.get<OriginListResponse>(endpoint);
+    }
+
+    // ============================================
+    // ÜRÜN VİDEO İŞLEMLERİ (YENİ - 08.04.2026)
+    // @see https://developers.trendyol.com/docs/seller-integration-video-api
+    // ============================================
+
+    /**
+     * Ürün Videosu Yükle (YENİ - 08.04.2026)
+     *
+     * Ürünlere video içeriği ekler. İşlem asenkrondur: dönen `videoId` ile
+     * {@link getProductVideos} üzerinden işleme/onay durumu takip edilir.
+     * Video, isApproved=true olana kadar son kullanıcıya gösterilmez.
+     *
+     * Gereksinimler: .mp4/.mov, max 500 MB, 8-120 saniye.
+     * Servis limiti: 200 istek/dakika.
+     *
+     * @example
+     * ```typescript
+     * const result = await client.createProductVideo({
+     *     title: 'Ürün Tanıtım Videosu',
+     *     description: 'Yeni sezon ürün tanıtımı',
+     *     videoUrl: 'https://cdn.example.com/video.mp4',
+     *     productContentIds: ['123456'],
+     *     videoContentType: 'PRODUCT_PROMOTION',
+     * });
+     * console.log('Video ID:', result.data?.videoId);
+     * ```
+     */
+    async createProductVideo(
+        data: CreateProductVideoRequest
+    ): Promise<ApiResponse<CreateProductVideoResponse>> {
+        validateRequired(data.title, 'title');
+        validateRequired(data.videoUrl, 'videoUrl');
+        validateRequired(data.productContentIds, 'productContentIds');
+
+        if (data.title.length < 3 || data.title.length > 50) {
+            throw new Error('title 3-50 karakter arasında olmalıdır (seller.integration.title.length)');
+        }
+        if (data.description !== undefined && data.description.length > 500) {
+            throw new Error('description en fazla 500 karakter olabilir (seller.integration.description.length)');
+        }
+        if (!/^https?:\/\//.test(data.videoUrl)) {
+            throw new Error('videoUrl http:// veya https:// ile başlamalıdır (seller.integration.video.url.invalid)');
+        }
+        if (data.productContentIds.length === 0) {
+            throw new Error('productContentIds boş olamaz (seller.integration.product.content.ids.required)');
+        }
+        if (data.productContentIds.length > 100) {
+            throw new Error('productContentIds en fazla 100 adet olabilir (seller.integration.product.content.ids.max)');
+        }
+
+        const endpoint = buildVideosEndpoint(this.config.supplierId);
+        return this.post<CreateProductVideoResponse>(endpoint, data);
+    }
+
+    /**
+     * Ürün Videolarını Listele / Onay Durumu Takibi (YENİ - 08.04.2026)
+     *
+     * Yüklenen videoların işleme (IN_PROGRESS/SUCCESS/FAILED) ve onay
+     * (isApproved) durumunu döner. Servis limiti: 1.000 istek/dakika.
+     *
+     * @example
+     * ```typescript
+     * // Belirli bir videonun durumunu takip et
+     * const videos = await client.getProductVideos({ id: '627b8a1b-...' });
+     * const video = videos.data?.data[0];
+     * if (video?.status === 'FAILED') console.error('Hata:', video.errorCode);
+     * if (video?.isApproved) console.log('Video yayında!');
+     * ```
+     */
+    async getProductVideos(
+        filters: ProductVideoFilters = {}
+    ): Promise<ApiResponse<ProductVideoListResponse>> {
+        const params: Record<string, any> = {};
+        if (filters.id) params.id = filters.id;
+        if (filters.sellerIntegrationStatus) params.sellerIntegrationStatus = filters.sellerIntegrationStatus;
+        if (filters.page !== undefined) params.page = filters.page;
+        if (filters.size !== undefined) params.size = filters.size;
+
+        const endpoint = buildVideosEndpoint(this.config.supplierId) + buildQueryString(params);
+        return this.get<ProductVideoListResponse>(endpoint);
+    }
+
+    // ============================================
+    // YURT DIŞI ARACILIĞI / 4P (YENİ - 20.04.2026, Romanya)
+    // is4P=true siparişler için AB Ürün Etiketi & Kargo Etiketi
+    // ============================================
+
+    /**
+     * AB Ürün Etiketi ile birlikte Ortak (Kargo) Etiket Al (YENİ - 20.04.2026)
+     *
+     * Trendyol Yurt Dışı Aracılığı Modeli (is4P=true) siparişlerinin gönderiminde
+     * zorunlu olan AB ürün etiketini (ve uygunsa kargo etiketini) döner:
+     * - TY Pays + TEX/Aras kargo: AB ürün etiketi + kargo etiketi birlikte döner.
+     * - Seller Pays veya diğer kargolar: yalnızca AB ürün etiketi döner.
+     * - Kargo etiketleri yalnızca ZPL formatındadır.
+     * - Muaf ürünlerde `message` alanında bilgilendirme döner
+     *   ("Bu ürün için AB ürün etiketi gerekmemektedir").
+     *
+     * ⚠️ is4P siparişlerde fatura adresi ve iadelerde müşteri ad/soyad alanları
+     * "DSM Grup Danışmanlık" bilgileriyle dönebilir.
+     *
+     * @param cargoTrackingNumber Kargo takip numarası
+     * @param productLabelType Ürün etiketi formatı: 'PDF' | 'ZPL' (zorunlu)
+     *
+     * @example
+     * ```typescript
+     * const orders = await client.getRecentOrders(7);
+     * for (const order of orders.data ?? []) {
+     *     if (order.is4P && order.cargoTrackingNumber) {
+     *         const labels = await client.getCommonLabelsWithProductLabels(
+     *             order.cargoTrackingNumber, 'PDF'
+     *         );
+     *         labels.data?.forEach(l => console.log(l.labelType, l.format, l.message));
+     *     }
+     * }
+     * ```
+     *
+     * @see https://developers.trendyol.com/docs/ab-ürün-etiketi-ile-birlikte-ortak-etiket-barkodun-alınması
+     */
+    async getCommonLabelsWithProductLabels(
+        cargoTrackingNumber: string,
+        productLabelType: ProductLabelFormat
+    ): Promise<ApiResponse<CommonLabelWithProductLabel[]>> {
+        validateRequired(cargoTrackingNumber, 'cargoTrackingNumber');
+        validateRequired(productLabelType, 'productLabelType');
+
+        const endpoint =
+            buildCommonLabelsWithProductLabelsEndpoint(this.config.supplierId, cargoTrackingNumber) +
+            buildQueryString({ productLabelType });
+        return this.get<CommonLabelWithProductLabel[]>(endpoint);
     }
 
     // ============================================

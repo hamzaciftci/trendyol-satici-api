@@ -17,6 +17,37 @@ export interface TrendyolConfig {
     apiKey: string;
     apiSecret: string;
     environment?: 'production' | 'sandbox';
+
+    /** İstek timeout süresi (ms). Varsayılan: 30.000 */
+    timeout?: number;
+
+    /**
+     * 429/5xx için otomatik retry ayarları.
+     * `false` verilirse retry tamamen kapatılır. Varsayılan: 2 deneme, exponential backoff.
+     */
+    retry?: RetryOptions | false;
+
+    /**
+     * İstemci tarafı rate limiter (opsiyonel).
+     * `true` verilirse soru çekme (1000 istek/dk) ve soru cevaplama (500 istek/dk)
+     * servislerinde Trendyol resmi limitlerine göre otomatik bekleme uygulanır.
+     * @see https://developers.trendyol.com/docs/1-servis-limitleri (17.03.2026 changelog)
+     */
+    rateLimiting?: boolean;
+}
+
+/**
+ * Retry (yeniden deneme) ayarları
+ */
+export interface RetryOptions {
+    /** Maksimum yeniden deneme sayısı (ilk istek hariç). Varsayılan: 2 */
+    maxRetries?: number;
+    /** İlk denemeden sonraki bekleme (ms). Varsayılan: 500 */
+    initialDelayMs?: number;
+    /** Maksimum bekleme (ms). Varsayılan: 10.000 */
+    maxDelayMs?: number;
+    /** Retry yapılacak HTTP durum kodları. Varsayılan: [429, 500, 502, 503, 504] */
+    retryStatusCodes?: number[];
 }
 
 // ============================================
@@ -28,6 +59,20 @@ export interface ApiResponse<T> {
     statusCode: number;
     data?: T;
     error?: string;
+    /** Trendyol'un normalize edilmiş hata detayları (varsa) */
+    errors?: TrendyolErrorDetail[];
+    /** Yanıt dönmeden önce kaç kez yeniden denendi (retry yapıldıysa) */
+    retries?: number;
+}
+
+/**
+ * Trendyol hata detayı (normalize edilmiş)
+ * Trendyol hata gövdeleri { errors: [{ key, message, errorCode }] } biçiminde gelebilir.
+ */
+export interface TrendyolErrorDetail {
+    key?: string;
+    message: string;
+    errorCode?: string;
 }
 
 export interface PaginatedResponse<T> {
@@ -54,6 +99,11 @@ export interface TrendyolProduct {
     barcode?: string;
     stockCode?: string;
     productMainId?: string;
+    /**
+     * Ürün menşei (YENİ - 13.05.2026; v1 createProducts/updateProduct/filterProducts
+     * servislerinde de desteklenir, 30 Haziran 2026 itibarıyla zorunludur)
+     */
+    origin?: string;
     salePrice?: number;
     listPrice?: number;
     quantity?: number;
@@ -110,9 +160,12 @@ export interface TrendyolOrder {
     shipmentPackageId?: number;
     orderNumber?: string;
 
+    /** Teslimat numarası (YENİ - 25.02.2026) */
+    shipmentNumber?: string;
+
     /** Satıcı ID */
     sellerId?: number;
-    
+
     customerId?: string;
     customerFirstName?: string;
     customerLastName?: string;
@@ -120,6 +173,43 @@ export interface TrendyolOrder {
     orderDate?: number;
     status?: string;
     shipmentPackageStatus?: string;
+
+    /**
+     * Trendyol Yurt Dışı Aracılığı Modeli siparişi mi? (YENİ - 20.04.2026, Romanya)
+     *
+     * `true` ise sipariş Trendyol Aracılığı (4P) siparişidir:
+     * - Fatura adresi "DSM Grup Danışmanlık" bilgileriyle döner.
+     * - Gönderim için AB Ürün Etiketi & Kargo Etiketi servisi kullanılmalıdır
+     *   ({@link TrendyolClient.getCommonLabelsWithProductLabels}).
+     * - İadelerde customerFirstName/customerLastName "DSM Grup Danışmanlık" döner.
+     *
+     * @see https://developers.trendyol.com/docs/pazaryeri-i̇ş-modelleri-1
+     */
+    is4P?: boolean;
+
+    /** Kurumsal (faturalı) sipariş mi */
+    commercial?: boolean;
+
+    /** Mikro ihracat siparişi mi */
+    micro?: boolean;
+
+    /** Trendyol tarafından 3P gönderim (webhook/orders yanıtındaki "3pByTrendyol" alanı) */
+    '3pByTrendyol'?: boolean;
+
+    /** Fatura durumu */
+    invoiceStatus?: string;
+
+    /** ETGB numarası (mikro ihracat) */
+    etgbNo?: string;
+
+    /** ETGB tarihi (mikro ihracat) */
+    etgbDate?: number;
+
+    /** Paketi oluşturan */
+    createdBy?: string;
+
+    /** Bölünen paketlerde kaynak paket ID'leri */
+    originPackageIds?: number[];
     
     /** Paket brüt tutarı */
     packageGrossAmount?: number;
@@ -213,11 +303,29 @@ export interface TrendyolOrderLine {
     sellerId?: number;
 
     /**
-     * İş birimi
+     * İş birimi (YENİ - 16.03.2026)
      * "Digital Goods" değerini alan siparişlerde müşteri telefon numarası null döner.
      * Alternatif Teslimat ile dijital kod gönderilebilir.
+     * Yardımcılar: {@link isDigitalGoodsOrder}, {@link getDigitalGoodsLines}
      */
     businessUnit?: string;
+
+    /** İptal eden (YENİ - 02.04.2026; satır seviyesinde döner) */
+    cancelledBy?: string;
+
+    /** İptal nedeni (YENİ - 02.04.2026) */
+    cancelReason?: string;
+
+    /** İptal nedeni kodu (YENİ - 02.04.2026; resmi örnekte sayısal döner) */
+    cancelReasonCode?: string | number;
+
+    /**
+     * Ürün menşei (13.05.2026 origin değişikliği sonrası sipariş satırında döner)
+     */
+    productOrigin?: string;
+
+    /** Komisyon oranı */
+    commission?: number;
 
     [key: string]: any;
 }
@@ -293,7 +401,8 @@ export interface OrderFilters {
     orderByField?: string;
     orderByDirection?: 'ASC' | 'DESC';
     orderNumber?: string;
-    shipmentPackageIds?: number;
+    /** Paket ID filtresi (tek ID veya max 50 ID'lik liste) */
+    shipmentPackageIds?: number | number[];
 }
 
 // ============================================
@@ -669,12 +778,29 @@ export interface OtherFinancialsFilters {
      */
     paymentDate?: number;
 
+    /**
+     * İşlem alt türü filtresi (YENİ - 18.03.2026)
+     *
+     * "PlatformServiceFee" ile platform hizmet bedeli faturaları filtrelenir.
+     * ⚠️ Yalnızca transactionType=DeductionInvoices (veya transactionTypes
+     * içinde DeductionInvoices) ile birlikte kullanılabilir; aksi hâlde SDK hata fırlatır.
+     *
+     * @see https://developers.trendyol.com/docs/cari-hesap-ekstresi-entegrasyonu
+     */
+    transactionSubType?: OtherFinancialsTransactionSubType;
+
     /** Sayfa numarası */
     page?: number;
 
     /** Sayfa boyutu (500 veya 1000, varsayılan 500) */
     size?: 500 | 1000;
 }
+
+/**
+ * OtherFinancials İşlem Alt Türleri (18.03.2026)
+ * Şu an resmi dokümanda tek değer tanımlı: PlatformServiceFee
+ */
+export type OtherFinancialsTransactionSubType = 'PlatformServiceFee';
 
 /**
  * Settlement Kaydı
@@ -759,8 +885,17 @@ export interface OtherFinancialsRecord {
  * @see https://developers.trendyol.com/docs/alternatif-teslimat-i%CC%87le-g%C3%B6nderim
  */
 export interface SendDigitalDeliveryRequest {
-    /** Dijital ürün kodu (örn: oyun kodu, lisans anahtarı) */
+    /** Dijital ürün kodu (6-120 karakter; örn: oyun kodu, lisans anahtarı) */
     digitalCode: string;
+
+    /**
+     * Müşteri iletişim telefon numarası.
+     * Resmi API'de zorunludur (PUT .../alternative-delivery-digital → trackingInfo).
+     */
+    trackingInfo: string;
+
+    /** Dijital ürünlerde true olmalıdır. Varsayılan: true */
+    isPhoneNumber?: boolean;
 }
 
 /**
@@ -843,6 +978,20 @@ export interface CreateProductV2Item {
     salePrice: number;
     /** KDV oranı (0, 1, 10 veya 20) - Zorunlu */
     vatRate: 0 | 1 | 10 | 20;
+    /**
+     * Ürün menşei (ZORUNLU - 30 Haziran 2026 itibarıyla)
+     *
+     * 13.05.2026 changelog: Menşei bilgisi attribute bazlı yapıdan bağımsız
+     * "origin" alanına taşındı. 30.06.2026'dan itibaren zorunludur.
+     * Geçerli değerler menşei lookup servisinden alınır:
+     * {@link TrendyolClient.getOrigins}
+     *
+     * ⚠️ attributes[] içinden menşei gönderimi deprecated'dır ve
+     * kademeli olarak destekten kalkacaktır.
+     *
+     * @see https://developers.trendyol.com/docs/ürün-menşei-değerleri
+     */
+    origin: ProductOrigin;
     /** Lot/parti numarası (max 100 karakter) */
     lotNumber?: string;
     /** Gönderim adresi ID'si (getSuppliersAddresses servisinden alınır) */
@@ -922,6 +1071,8 @@ export interface UnapprovedProductFiltersV2 {
     productMainId?: string;
     /** Marka ID'leri filtresi */
     brandIds?: number[];
+    /** Menşei filtresi (YENİ - 13.05.2026) */
+    origin?: string;
     /** Durum filtresi */
     status?: 'rejected' | 'pendingApproval';
     /** Sayfalama token'ı (10.000+ kayıt için) */
@@ -992,6 +1143,8 @@ export interface UnapprovedProductV2 {
     dimensionalWeight?: number;
     /** Stok kodu */
     stockCode?: string;
+    /** Ürün menşei (YENİ - 13.05.2026) */
+    origin?: string;
     /** Görseller */
     media?: ProductImage[];
     /** Özellikler */
@@ -1047,6 +1200,8 @@ export interface ApprovedProductFiltersV2 {
     productMainId?: string;
     /** Marka ID'leri filtresi */
     brandIds?: number[];
+    /** Menşei filtresi (YENİ - 13.05.2026) */
+    origin?: string;
     /** Content ID filtresi */
     contentId?: string;
     /** Durum filtresi */
@@ -1133,6 +1288,8 @@ export interface ApprovedProductVariantV2 {
     price?: VariantPrice;
     /** Stok kodu */
     stockCode?: string;
+    /** Ürün menşei (YENİ - 13.05.2026; varyant seviyesinde döner) */
+    origin?: string;
     /** KDV oranı */
     vatRate?: number;
     /** Satıcı oluşturma tarihi */
@@ -1226,6 +1383,11 @@ export interface UpdateUnapprovedProductV2Item {
     categoryId?: number;
     /** Stok kodu */
     stockCode?: string;
+    /**
+     * Ürün menşei (30 Haziran 2026 itibarıyla ürün kaydında zorunlu alan)
+     * Geçerli değerler: {@link TrendyolClient.getOrigins}
+     */
+    origin?: ProductOrigin;
     /** Desi ağırlığı */
     dimensionalWeight?: number;
     /** KDV oranı */
@@ -1289,6 +1451,11 @@ export interface UpdateApprovedVariantV2Item {
     barcode: string;
     /** Stok kodu */
     stockCode?: string;
+    /**
+     * Ürün menşei (30 Haziran 2026 itibarıyla ürün kaydında zorunlu alan)
+     * Geçerli değerler: {@link TrendyolClient.getOrigins}
+     */
+    origin?: ProductOrigin;
     /** KDV oranı */
     vatRate?: number;
     /** Desi ağırlığı */
@@ -1313,13 +1480,18 @@ export interface UpdateApprovedVariantV2Request {
 
 /**
  * v2 Teslimat Bilgisi Güncelleme - Tek Ürün
- * @see POST /integration/product/sellers/{sellerId}/products/delivery-option-update
+ * @see POST /integration/product/sellers/{sellerId}/products/delivery-info-bulk-update
+ *
+ * NOT: Resmi API alan adı `deliveryOptions` (çoğul). Geriye uyumluluk için
+ * `deliveryOption` da kabul edilir; SDK istek gönderilirken `deliveryOptions`a çevirir.
  */
 export interface UpdateDeliveryOptionV2Item {
     /** Barkod (zorunlu) */
     barcode: string;
-    /** Teslimat seçeneği */
-    deliveryOption: DeliveryOptionV2;
+    /** Teslimat seçeneği (resmi API alanı) */
+    deliveryOptions?: DeliveryOptionV2;
+    /** @deprecated `deliveryOptions` kullanın (resmi API alan adı çoğuldur) */
+    deliveryOption?: DeliveryOptionV2;
 }
 
 /**
@@ -1395,4 +1567,272 @@ export interface CategoryAttributeValuesFiltersV2 {
     attributeValueId?: number;
     /** Özellik değer adı filtresi */
     attributeValueName?: string;
+}
+
+// ============================================
+// ORIGIN (MENŞEİ) TYPES
+// 13.05.2026 - Menşei bilgisi attribute'tan bağımsız "origin" alanına taşındı
+// 30.06.2026 itibarıyla origin alanı ZORUNLU
+// @see https://developers.trendyol.com/docs/ürün-menşei-değerleri
+// ============================================
+
+/**
+ * Bilinen menşei değerleri (resmi lookup servisi örneğinden).
+ * Tam ve güncel liste için {@link TrendyolClient.getOrigins} servisini kullanın.
+ */
+export type KnownOrigin =
+    | 'ABD'
+    | 'Almanya'
+    | 'Avusturya'
+    | 'Belçika'
+    | 'Çin'
+    | 'Fransa'
+    | 'Hindistan'
+    | 'İngiltere'
+    | 'İspanya'
+    | 'İtalya'
+    | 'Türkiye'
+    | 'Vietnam';
+
+/**
+ * Ürün menşei değeri.
+ * Bilinen değerler için autocomplete sağlar; lookup servisinden gelen
+ * diğer değerler de geçerlidir.
+ *
+ * TODO(resmi doküman belirsizliği): Menşei lookup servisi ülke ADLARI
+ * ("Türkiye", "Çin" vb.) dönerken, v2 ürün servislerinin örnek payload'ları
+ * "AD" gibi kod biçimi göstermektedir. Entegrasyonunuzda lookup servisinin
+ * döndürdüğü değerleri esas alın.
+ */
+export type ProductOrigin = KnownOrigin | (string & {});
+
+/** Menşei lookup servisi yanıt öğesi */
+export interface OriginValue {
+    /** Menşei adı */
+    name: string;
+}
+
+/** Menşei lookup servisi yanıtı */
+export interface OriginListResponse {
+    items: OriginValue[];
+}
+
+// ============================================
+// SHIPMENT PACKAGES STREAM TYPES
+// 02.06.2026 - getShipmentPackagesStream (cursor-based streaming)
+// getShipmentPackage'da maksimum erişilebilir kayıt sayısı 10.000 oldu;
+// büyük veri taramaları için stream servisi kullanılmalıdır (son 3 ay).
+// @see https://developers.trendyol.com/reference/getshipmentpackagesstream
+// ============================================
+
+/** Sipariş paketi durum değerleri (stream filtresi) */
+export type PackageItemStatus =
+    | 'Created'
+    | 'Picking'
+    | 'Invoiced'
+    | 'Shipped'
+    | 'Cancelled'
+    | 'Delivered'
+    | 'UnDelivered'
+    | 'Returned'
+    | 'UnSupplied'
+    | 'AtCollectionPoint'
+    | 'UnPacked'
+    | 'Awaiting';
+
+/**
+ * getShipmentPackagesStream filtre parametreleri
+ */
+export interface ShipmentPackagesStreamFilters {
+    /** Bir istekte dönecek maksimum paket sayısı (varsayılan 50, max 200) */
+    size?: number;
+    /** Sayfalama cursor'ı (ilk istekte gönderilmez; yanıttaki nextCursor kullanılır) */
+    nextCursor?: string;
+    /** Paket durumu filtresi (tek değer veya liste) */
+    packageItemStatuses?: PackageItemStatus | PackageItemStatus[];
+    /** lastModifiedDate başlangıcı (Unix timestamp ms) */
+    lastModifiedStartDate?: number;
+    /** lastModifiedDate bitişi (Unix timestamp ms) */
+    lastModifiedEndDate?: number;
+}
+
+/**
+ * getShipmentPackagesStream yanıtı
+ *
+ * ⚠️ Bu serviste klasik pagination alanları (totalElements, totalPages, page)
+ * DÖNMEZ; sayfalama cursor tabanlıdır (hasMore + nextCursor).
+ * Veriler lastModifiedDate DESC (yeniden eskiye) sıralı döner.
+ */
+export interface ShipmentPackagesStreamResponse {
+    /** Paket listesi */
+    content: TrendyolOrder[];
+    /** Bu yanıttaki kayıt sayısı */
+    size: number;
+    /** Devam eden sayfa var mı */
+    hasMore: boolean;
+    /** Sonraki sayfayı çekmek için cursor */
+    nextCursor?: string;
+}
+
+// ============================================
+// PRODUCT VIDEO TYPES
+// 08.04.2026 - Ürün Video Ekleme & Listeleme Servisleri
+// @see https://developers.trendyol.com/docs/seller-integration-video-api
+// ============================================
+
+/** Video içerik türleri */
+export type VideoContentType =
+    | 'PRODUCT_PROMOTION'
+    | 'ASSEMBLY_AND_INSTALLATION'
+    | 'PACKAGING'
+    | 'STORE_PROMOTION'
+    | 'ADVERTISEMENT'
+    | 'PRODUCT_USAGE_AND_EXPERIENCE';
+
+/** Video entegrasyon işleme durumu */
+export type VideoIntegrationStatus = 'IN_PROGRESS' | 'SUCCESS' | 'FAILED';
+
+/**
+ * Ürün videosu yükleme isteği
+ *
+ * Video gereksinimleri: .mp4/.mov, max 500 MB, 8-120 saniye.
+ * Rate limit: 200 istek/dk.
+ */
+export interface CreateProductVideoRequest {
+    /** Video başlığı (3-50 karakter) - Zorunlu */
+    title: string;
+    /** Video açıklaması (max 500 karakter) */
+    description?: string;
+    /** Video URL'si (http:// veya https:// ile başlamalı) - Zorunlu */
+    videoUrl: string;
+    /**
+     * Videonun bağlanacağı content ID'leri (max 100 adet) - Zorunlu
+     * Her content'e aynı anda yalnızca 1 aktif video bağlanabilir.
+     */
+    productContentIds: string[];
+    /** Video içerik türü. Varsayılan: PRODUCT_PROMOTION */
+    videoContentType?: VideoContentType;
+}
+
+/** Ürün videosu yükleme yanıtı */
+export interface CreateProductVideoResponse {
+    /** Video takip ID'si (listeleme servisi ile durum takibi yapılır) */
+    videoId: string;
+}
+
+/** Ürün videosu listeleme filtreleri (rate limit: 1000 istek/dk) */
+export interface ProductVideoFilters {
+    /** Video ID filtresi */
+    id?: string;
+    /** İşleme durumu filtresi */
+    sellerIntegrationStatus?: VideoIntegrationStatus;
+    /** Sayfa numarası (0 tabanlı) */
+    page?: number;
+    /** Sayfa boyutu (varsayılan 10) */
+    size?: number;
+}
+
+/** Ürün videosu kaydı */
+export interface ProductVideo {
+    /** Video ID */
+    id: string;
+    /** Başlık */
+    title?: string;
+    /** Açıklama */
+    description?: string;
+    /** İşleme durumu */
+    status?: VideoIntegrationStatus;
+    /** Orijinal video URL'si */
+    videoUrl?: string;
+    /** Bağlı content ID'leri */
+    productContentIds?: string[];
+    /** Trendyol tarafından optimize edilmiş video URL'si */
+    optimizedVideoUrl?: string;
+    /**
+     * Onay durumu.
+     * isApproved=true olana kadar video son kullanıcıya gösterilmez.
+     */
+    isApproved?: boolean;
+    /**
+     * İşleme hatası kodu (status=FAILED ise), örn:
+     * seller.integration.video.format.invalid, seller.integration.video.size.exceeded,
+     * seller.integration.video.duration.invalid, seller.integration.video.download.failed
+     */
+    errorCode?: string;
+}
+
+/** Ürün videosu listeleme yanıtı */
+export interface ProductVideoListResponse {
+    meta: {
+        page: number;
+        total: number;
+        totalPage: number;
+        size: number;
+    };
+    data: ProductVideo[];
+}
+
+// ============================================
+// STAGE QUESTION TYPES
+// 26.06.2026 - Stage Ortamda Müşteri Sorusu Oluşturma
+// Yalnızca stage/sandbox ortamında kullanılabilir!
+// @see https://developers.trendyol.com/docs/stage-ortamda-müşteri-sorusu-oluşturma
+// ============================================
+
+/**
+ * Stage ortamda test müşteri sorusu oluşturma isteği
+ * ⚠️ Bu servis YALNIZCA stage (sandbox) ortamında çalışır.
+ */
+export interface CreateStageQuestionRequest {
+    /** Soru metni (boş olamaz) - Zorunlu */
+    text: string;
+    /** Ürün content ID'si - Zorunlu */
+    contentId: number;
+    /** Soruyu soran kullanıcının ID'si - Zorunlu */
+    userId: number;
+    /** Kullanıcı adı gösterilsin mi - Zorunlu */
+    showUserName: boolean;
+    /** Soruyu soran kullanıcının adı soyadı */
+    userFullName?: string;
+    /** Kanal ID (1 değeri kabul edilir) */
+    channelId?: number;
+}
+
+/** Stage soru oluşturma yanıtı */
+export interface CreateStageQuestionResponse {
+    /** Oluşturulan sorunun ID'si */
+    questionId: number;
+}
+
+// ============================================
+// AB ÜRÜN ETİKETİ (YURT DIŞI ARACILIĞI / 4P) TYPES
+// 20.04.2026 - Trendyol Yurt Dışı Aracılığı Modeli (Romanya)
+// is4P=true siparişlerde AB ürün etiketi + kargo etiketi bu servisten alınır.
+// @see https://developers.trendyol.com/docs/ab-ürün-etiketi-ile-birlikte-ortak-etiket-barkodun-alınması
+// ============================================
+
+/** Ürün etiketi çıktı formatı */
+export type ProductLabelFormat = 'PDF' | 'ZPL';
+
+/**
+ * AB Ürün Etiketi & Ortak (Kargo) Etiket kaydı
+ *
+ * - TY Pays + TEX/Aras kargolarda: hem AB ürün etiketi hem kargo etiketi döner.
+ * - Seller Pays veya diğer kargolarda: yalnızca AB ürün etiketi döner.
+ * - Kargo etiketleri yalnızca ZPL formatında döner.
+ */
+export interface CommonLabelWithProductLabel {
+    /** Etiket içeriği (ZPL string veya PDF URL) */
+    label?: string;
+    /** Etiket formatı */
+    format?: ProductLabelFormat;
+    /** Etiket tipi */
+    labelType?: 'CARGO' | 'PRODUCT';
+    /** Ürün barkodu (labelType=PRODUCT ise) */
+    barcode?: string;
+    /**
+     * Bilgi/hata mesajı
+     * (örn. "Bu ürün için AB ürün etiketi gerekmemektedir" — muafiyet bildirimi)
+     */
+    message?: string;
 }

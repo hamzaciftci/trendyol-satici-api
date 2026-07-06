@@ -131,7 +131,47 @@ export function extractContent<T>(response: any): T[] {
 }
 
 export function isPaginated(response: any): boolean {
-    return response && 
-           typeof response.totalPages === 'number' && 
+    return response &&
+           typeof response.totalPages === 'number' &&
            typeof response.totalElements === 'number';
+}
+
+// ============================================
+// DIGITAL GOODS HELPERS (16.03.2026)
+// ============================================
+
+import type { TrendyolOrder, TrendyolOrderLine, ApiResponse } from './types';
+
+/** Digital Goods siparişlerini işaretleyen businessUnit değeri */
+export const DIGITAL_GOODS_BUSINESS_UNIT = 'Digital Goods';
+
+/** Dijital olmayan pakete dijital kod gönderilince dönen Trendyol hata anahtarı */
+export const DIGITAL_GOODS_INVALID_ERROR_KEY = 'digital.good.business.unit.not.valid';
+
+/**
+ * Sipariş paketi Digital Goods siparişi mi?
+ * Satırlardan en az biri businessUnit === "Digital Goods" ise true.
+ *
+ * ⚠️ Digital Goods siparişlerde müşteri telefon numarası null döner.
+ */
+export function isDigitalGoodsOrder(order: TrendyolOrder): boolean {
+    return getDigitalGoodsLines(order).length > 0;
+}
+
+/** Sipariş paketinin Digital Goods satırlarını döndürür. */
+export function getDigitalGoodsLines(order: TrendyolOrder): TrendyolOrderLine[] {
+    return (order.lines ?? []).filter(
+        (line) => line.businessUnit === DIGITAL_GOODS_BUSINESS_UNIT,
+    );
+}
+
+/**
+ * Yanıt "digital.good.business.unit.not.valid" hatası mı içeriyor?
+ * (Dijital olmayan pakete dijital kod gönderimi)
+ */
+export function isDigitalGoodsBusinessUnitError(response: ApiResponse<unknown>): boolean {
+    if (response.success) return false;
+    if (response.errors?.some((e) => e.key === DIGITAL_GOODS_INVALID_ERROR_KEY)) return true;
+    return typeof response.error === 'string'
+        && response.error.includes(DIGITAL_GOODS_INVALID_ERROR_KEY);
 }
