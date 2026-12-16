@@ -16,7 +16,7 @@ This independent TypeScript SDK has **no runtime dependencies**. Use `TrendyolCl
 
 **Latest change · [Documentation](CHANGELOG.md#unreleased)**
 
-The repository now opens in Turkish. The navigation menu links to the [Turkish README](README.md) and the [English usage guide](docs/usage.md).
+The [GitHub About](https://github.com/hamzaciftci/trendyol-satici-api) description is now in Turkish. The repository also appears under the [`e-ticaret`](https://github.com/topics/e-ticaret) and [`trendyol-satici-api`](https://github.com/topics/trendyol-satici-api) topics.
 
 **Latest SDK release · [v4.0.0](CHANGELOG.md#400---2026-12-16) · 16 December 2026**
 

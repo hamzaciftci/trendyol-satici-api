@@ -43,6 +43,10 @@ With every change, including documentation updates, record the change under [Unr
 
 Describe the latest change and its impact in one or two sentences. Keep the latest published SDK version separate from unreleased changes. At release time, update the version, date and migration link in both summaries. Keep the full history in `CHANGELOG.md`.
 
+## Review GitHub About
+
+For each change, compare the repository’s Turkish About description, website and topics with the README. If the scope or links have changed, include any proposed updates in the pull request. Maintainers should apply the relevant updates and verify the published repository page.
+
 ## Open a pull request
 
 1. Run `npm run check` and review `git diff --check`. Inspect the staged diff for unrelated files and sensitive data.

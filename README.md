@@ -16,7 +16,7 @@ Bu bağımsız TypeScript SDK’sı **çalışma zamanında ek paket gerektirmez
 
 **Son değişiklik · [Dokümantasyon](CHANGELOG.md#unreleased)**
 
-Depo artık Türkçe açılıyor. [İngilizce README](README.en.md) ve [Türkçe kullanım kılavuzu](docs/usage.tr.md) sayfanın üst menüsünde.
+[GitHub About](https://github.com/hamzaciftci/trendyol-satici-api) açıklaması artık Türkçe. Depoyu [`e-ticaret`](https://github.com/topics/e-ticaret) ve [`trendyol-satici-api`](https://github.com/topics/trendyol-satici-api) etiketleriyle de bulabilirsiniz.
 
 **Son SDK sürümü · [v4.0.0](CHANGELOG.md#400---2026-12-16) · 16 Aralık 2026**
 

@@ -9,6 +9,7 @@ versiyonlama [Semantic Versioning](https://semver.org/lang/tr/) standardına uyg
 
 ### Dokümantasyon
 
+- GitHub About açıklaması Türkçeleştirildi. Mevcut etiketlere `e-ticaret` ve `trendyol-satici-api` eklendi. [Katkı rehberine](CONTRIBUTING.md#review-github-about) her değişiklikte About alanını kontrol etme adımı eklendi.
 - [Türkçe README](README.md) ana sayfa oldu. [İngilizce README](README.en.md) ayrı dosyaya taşındı. İki dilde de son değişikliği ve yayımlanan son SDK sürümünü gösteren bir CHANGELOG bölümü eklendi.
 - [Türkçe](docs/usage.tr.md) ve [İngilizce](docs/usage.md) kullanım kılavuzları, [mimari diyagramı](docs/architecture.md) ve [güvenlik bildirim yönergesi](SECURITY.md) eklendi.
 
