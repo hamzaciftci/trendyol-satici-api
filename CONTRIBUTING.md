@@ -1,72 +1,48 @@
-# 🤝 Katkıda Bulunma Rehberi
+# Contributing to Trendyol Satıcı API
 
-Trendyol Satıcı API projesine katkıda bulunmak istediğiniz için teşekkürler!
+[English overview](README.md) · [Türkçe](README.tr.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md)
 
-## 📝 Nasıl Katkıda Bulunabilirim?
+## Report a bug or propose a feature
 
-### 🐛 Hata Bildirimi
+Search [existing issues](https://github.com/hamzaciftci/trendyol-satici-api/issues) first. For a suspected vulnerability, use the [private email contact](SECURITY.md#report-a-vulnerability).
 
-Bir hata bulduysanız:
+- **Bug reports** should include the SDK and Node.js versions, marketplace, method, minimal reproduction, expected behavior and actual result. Replace real payloads and credentials with synthetic values.
+- **Feature requests** should describe the seller workflow and show a short example of the proposed call. Link the relevant Trendyol reference or announcement and identify the affected storefront. Mark the issue as a feature request in its title.
 
-1. Önce [Issues](https://github.com/hamzaciftci/trendyol-satici-api/issues) sayfasını kontrol edin, belki başkası bildirmiştir
-2. Yeni issue açarken şu bilgileri ekleyin:
-   - Hatanın açıklaması
-   - Hatayı nasıl tekrar oluşturabiliriz?
-   - Beklenen davranış neydi?
-   - Gerçekte ne oldu?
-   - Node.js versiyonunuz
+## Local checks
 
-### 💡 Özellik Önerisi
+Fork the repository, clone your fork and start a branch from an up-to-date `main`. Use Node.js 18 or later and npm. From the repository root, run the same initial checks as CI.
 
-Yeni bir özellik önermek için:
-
-1. Issue açın ve "Özellik Önerisi" olarak etiketleyin
-2. Özelliğin ne işe yarayacağını açıklayın
-3. Örnek kullanım senaryosu verin
-
-### 🔧 Kod Katkısı
-
-1. Projeyi fork edin
-2. Yeni branch oluşturun:
-   ```bash
-   git checkout -b yeni-ozellik
-   ```
-3. Değişikliklerinizi yapın
-4. Commit edin:
-   ```bash
-   git commit -m "Yeni özellik: XYZ eklendi"
-   ```
-5. Push edin:
-   ```bash
-   git push origin yeni-ozellik
-   ```
-6. Pull Request açın
-
-## 📋 Kod Standartları
-
-- TypeScript strict mode kullanıyoruz
-- Fonksiyonlar için JSDoc yorumu yazın
-- Değişken isimleri anlaşılır olsun
-- Türkçe yorum yazabilirsiniz
-
-## 🧪 Test
-
-Değişiklik yaptıktan sonra test edin:
-
-```bash
-npm run build
-npm test
+```sh
+git switch -c fix/order-pagination
+npm ci --ignore-scripts --no-audit --no-fund
+npm run check
 ```
 
-## 📞 İletişim
+`npm run check` builds the package, checks the SDK, examples and tests with TypeScript, then runs Jest serially. The integration suite starts a local server on a temporary loopback port. No seller credentials are needed.
 
-- **E-posta:** hamzaciftci80@gmail.com
-- **GitHub:** [@hamzaciftci](https://github.com/hamzaciftci)
+| Goal | Command |
+| --- | --- |
+| Compile JavaScript and declarations | `npm run build` |
+| Run the Jest suite | `npm test` |
+| Focus on request routing | `npm test -- --runInBand __tests__/api-routes.test.ts` |
+| Inspect the package file list after building | `npm pack --dry-run --ignore-scripts` |
 
-## 📄 Lisans
+**Keep routine checks local.** `npm run test:legacy` can reach a real seller account. The SDK defaults to production. Never use real orders, credentials or customer data in test fixtures.
 
-Katkılarınız MIT Lisansı altında lisanslanacaktır.
+## Make a focused change
 
----
+- Use strict TypeScript, descriptive identifiers and JSDoc for public functions. Turkish comments are welcome.
+- For request changes, test serialization and validation, including failure cases. Check both the high-level client and `client.api` where they share behavior.
+- Make contract changes through the [generator](scripts/generate-api.py). Review the [generation procedure](docs/architecture.md#generated-contracts) before updating `src/generated.ts`.
+- Keep the English and Turkish README files and [English](docs/usage.md) and [Turkish](docs/usage.tr.md) guides aligned. Record user-visible changes under **Unreleased** in the [changelog](CHANGELOG.md). Explain migration steps for breaking changes.
 
-Teşekkürler! 🙏
+## Open a pull request
+
+1. Run `npm run check` and review `git diff --check`. Inspect the staged diff for unrelated files and sensitive data.
+2. Commit the focused change and push your branch to your fork with `git push -u origin HEAD`.
+3. Open a pull request against `main`. Link the issue, explain the behavior change and list checks run, any checks skipped and remaining limitations. Distinguish local tests from any authorized sandbox results.
+
+[SDK checks](.github/workflows/sdk.yml) builds and tests on Node.js 18 and 24 and verifies installation from a packed archive outside the checkout.
+
+Contributions use the existing [MIT license](LICENSE). Contact [@hamzaciftci](https://github.com/hamzaciftci) or [email the maintainer](mailto:hamzaciftci80@gmail.com) for questions.

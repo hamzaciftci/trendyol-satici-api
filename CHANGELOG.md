@@ -2,10 +2,18 @@
 
 Tüm önemli değişiklikler bu dosyada belgelenir.
 
-Format [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına,
+Format [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) standardına,
 versiyonlama [Semantic Versioning](https://semver.org/lang/tr/) standardına uygundur.
 
+## Unreleased
+
+### Documentation
+
+- Added matching [English](README.md) and [Turkish](README.tr.md) entry points, detailed [usage examples](docs/usage.md), an [architecture guide](docs/architecture.md) and [security reporting instructions](SECURITY.md).
+
 ## [4.0.0] - 2026-12-16
+
+[GitHub Release ve SHA256SUMS](https://github.com/hamzaciftci/trendyol-satici-api/releases/tag/v4.0.0) · [Türkçe kullanım kılavuzu](docs/usage.tr.md)
 
 [Servis kapsamı](docs/coverage.md) ve [duyuru incelemesi](docs/changelog-audit.md) belge farklılıklarını ve doğrulama sınırlarını açıklar.
 
@@ -27,7 +35,7 @@ versiyonlama [Semantic Versioning](https://semver.org/lang/tr/) standardına uyg
 - Ödeme emri, kargo faturası ve tarih filtreleri. Sayısal ödeme tarihleri `Europe/Istanbul` saatine göre biçimlendiriliyor.
 - Mağaza ve listeleme kotasına bağlı isteğe bağlı hız sınırlaması. Derleme, tip denetimi ve yerel Jest testlerini birleştiren `npm run check`.
 
-> Aşağıdaki kayıtlar ilgili sürümün tarihsel davranışını anlatır. Güncel kullanım için [README](README.md) dosyasına bakın.
+> Aşağıdaki kayıtlar ilgili sürümün tarihsel davranışını anlatır. Güncel kullanım için [Türkçe README](README.tr.md) dosyasına bakın.
 
 ## [3.0.0] - 2026-07-06
 
@@ -233,5 +241,5 @@ Trendyol'un duyurduğu API değişikliklerine uyum sağlandı:
 ---
 
 [1.1.0]: https://github.com/hamzaciftci/trendyol-satici-api/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/hamzaciftci/trendyol-satici-api/releases/tag/v1.0.0
+[1.0.0]: https://github.com/hamzaciftci/trendyol-satici-api/tree/v1.0.0
 [4.0.0]: https://github.com/hamzaciftci/trendyol-satici-api/compare/v3.0.0...v4.0.0
