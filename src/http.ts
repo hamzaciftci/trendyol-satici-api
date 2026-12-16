@@ -16,6 +16,7 @@
 import * as https from 'https';
 import * as http from 'http';
 import { SDK_USER_AGENT } from './version';
+import { encodeMultipart } from './multipart';
 import { sleep } from './rate-limit';
 import type { ApiResponse, TrendyolErrorDetail, RetryOptions } from './types';
 
@@ -27,6 +28,7 @@ const DEFAULT_RETRY: Required<RetryOptions> = {
     initialDelayMs: 500,
     maxDelayMs: 10_000,
     retryStatusCodes: [429, 500, 502, 503, 504],
+    retryWrites: false,
 };
 
 /** Tek istek için ek seçenekler */
@@ -37,6 +39,8 @@ export interface HttpRequestOptions {
     timeout?: number;
     /** Bu istek için retry'ı kapat */
     noRetry?: boolean;
+    multipart?: boolean;
+    responseType?: 'json' | 'text' | 'empty';
 }
 
 export interface HttpClientOptions {
@@ -48,6 +52,8 @@ export interface HttpClientOptions {
     retry?: RetryOptions | false;
     /** User-Agent override */
     userAgent?: string;
+    headers?: Record<string, string>;
+    beforeRequest?: (method: HttpMethod, url: string, body: unknown) => Promise<void>;
 }
 
 /** İç kullanım: tek denemenin sonucu */
@@ -106,6 +112,8 @@ export class HttpClient {
     private readonly timeout: number;
     private readonly retry: Required<RetryOptions> | null;
     private readonly userAgent: string;
+    private readonly headers?: HttpClientOptions['headers'];
+    private readonly beforeRequest?: HttpClientOptions['beforeRequest'];
 
     constructor(options: HttpClientOptions) {
         this.apiKey = options.apiKey;
@@ -115,6 +123,8 @@ export class HttpClient {
             ? null
             : { ...DEFAULT_RETRY, ...(options.retry ?? {}) };
         this.userAgent = options.userAgent ?? SDK_USER_AGENT;
+        this.headers = options.headers;
+        this.beforeRequest = options.beforeRequest;
     }
 
     /**
@@ -131,10 +141,12 @@ export class HttpClient {
         let attempt = 0;
 
         for (;;) {
+            if (this.beforeRequest) await this.beforeRequest(method, fullUrl, body);
             const result = await this.requestOnce<T>(method, fullUrl, body, options);
 
             const shouldRetry =
                 retry !== null &&
+                (method === 'GET' || retry.retryWrites) &&
                 !result.success &&
                 attempt < retry.maxRetries &&
                 retry.retryStatusCodes.includes(result.statusCode);
@@ -152,10 +164,12 @@ export class HttpClient {
                 retry.initialDelayMs * Math.pow(2, attempt),
                 retry.maxDelayMs,
             );
-            const waitMs = Math.min(
-                (result as AttemptResult<T>).retryAfterMs ?? backoff,
-                retry.maxDelayMs,
-            );
+            const waitMs = result.retryAfterMs ?? backoff;
+            if (waitMs > retry.maxDelayMs) {
+                delete result.retryAfterMs;
+                if (attempt) result.retries = attempt;
+                return result;
+            }
 
             await sleep(waitMs);
             attempt++;
@@ -181,6 +195,8 @@ export class HttpClient {
             const isHttps = url.protocol === 'https:';
             const httpModule = isHttps ? https : http;
             const timeout = options.timeout ?? this.timeout;
+            const form = options.multipart ? encodeMultipart(body) : undefined;
+            const payload = form?.data ?? (body == null ? undefined : Buffer.from(JSON.stringify(body)));
 
             // Basic auth yalnızca istek anında üretilir
             const credentials = Buffer.from(`${this.apiKey}:${this.apiSecret}`).toString('base64');
@@ -193,19 +209,33 @@ export class HttpClient {
                 timeout,
                 headers: {
                     'Authorization': `Basic ${credentials}`,
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
+                    'Content-Type': form?.contentType ?? 'application/json',
+                    ...(payload ? { 'Content-Length': payload.length } : {}),
+                    'Accept': options.responseType === 'text' ? 'text/plain, application/json' : 'application/json',
                     'User-Agent': this.userAgent,
+                    ...this.headers,
                     ...(options.headers ?? {}),
                 },
             };
 
             const req = httpModule.request(requestOptions, (res) => {
-                let data = '';
-                res.on('data', (chunk) => { data += chunk; });
+                const chunks: Buffer[] = [];
+                res.on('data', (chunk: Buffer) => chunks.push(chunk));
+                const incomplete = () => resolve({ success: false, statusCode: 0, error: 'Yanıt tamamlanmadan bağlantı kesildi' });
+                res.on('aborted', incomplete);
+                res.on('error', incomplete);
 
                 res.on('end', () => {
                     const statusCode = res.statusCode ?? 500;
+                    const data = Buffer.concat(chunks).toString('utf8');
+                    const pagingKey = res.headers['x-paging-key'];
+                    const paging = typeof pagingKey === 'string' ? { pagingKey } : {};
+                    if (statusCode >= 200 && statusCode < 300 && options.responseType === 'text') {
+                        return resolve({ success: true, statusCode, data: data as T, ...paging });
+                    }
+                    if (statusCode >= 200 && statusCode < 300 && options.responseType === 'empty') {
+                        return resolve({ success: true, statusCode, data: null as T, ...paging });
+                    }
 
                     let parsed: unknown = null;
                     let parseFailed = false;
@@ -228,6 +258,7 @@ export class HttpClient {
                         }
                         resolve({
                             success: true,
+                            ...paging,
                             statusCode,
                             data: parsed as T,
                         });
@@ -241,6 +272,8 @@ export class HttpClient {
                         const seconds = Number(retryAfterHeader);
                         if (Number.isFinite(seconds) && seconds >= 0) {
                             retryAfterMs = seconds * 1000;
+                        } else if (!Number.isNaN(Date.parse(retryAfterHeader))) {
+                            retryAfterMs = Math.max(0, Date.parse(retryAfterHeader) - Date.now());
                         }
                     }
 
@@ -280,10 +313,7 @@ export class HttpClient {
                 });
             });
 
-            if (body !== undefined && body !== null) {
-                req.write(JSON.stringify(body));
-            }
-            req.end();
+            req.end(payload);
         });
     }
 }

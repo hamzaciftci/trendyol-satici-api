@@ -139,9 +139,9 @@ describe('Yeni endpoint builderlar', () => {
             .toBe('/integration/sellers/123/common-labels/CTN-001/with-product-labels');
     });
 
-    test('buildDigitalDeliverEndpoint (resmi: alternative-delivery-digital)', () => {
+    test('buildDigitalDeliverEndpoint (teslimat rehberi: alternative-delivery)', () => {
         expect(buildDigitalDeliverEndpoint('123', 555))
-            .toBe('/integration/order/sellers/123/shipment-packages/555/alternative-delivery-digital');
+            .toBe('/integration/order/sellers/123/shipment-packages/555/alternative-delivery');
     });
 });
 
@@ -259,7 +259,7 @@ describe('getShipmentPackagesStream / streamShipmentPackages', () => {
 
         const client = makeClient(port);
         const ids: number[] = [];
-        for await (const pkg of client.streamShipmentPackages({ size: 2 })) {
+        for await (const pkg of client.streamShipmentPackages({ size: 2 }, { minIntervalMs: 0 })) {
             ids.push(pkg.shipmentPackageId!);
         }
 
@@ -377,7 +377,7 @@ describe('Siparis yeni alan isimleri (02.04.2026)', () => {
         };
 
         const port = await createRecordingServer({
-            'GET /integration/order/sellers/100/orders': {
+            'GET /integration/order/sellers/100/v2/orders': {
                 status: 200,
                 body: { content: [mockOrder], page: 0, size: 50, totalElements: 1, totalPages: 1 },
             },
@@ -406,7 +406,7 @@ describe('Siparis yeni alan isimleri (02.04.2026)', () => {
     test('shipmentPackageIds dizi olarak virgulle gonderilir', async () => {
         const requests: RecordedRequest[] = [];
         const port = await createRecordingServer({
-            'GET /integration/order/sellers/100/orders': {
+            'GET /integration/order/sellers/100/v2/orders': {
                 status: 200,
                 body: { content: [] },
             },
@@ -462,7 +462,7 @@ describe('origin (mensei) zorunlulugu', () => {
         });
 
         expect(result.success).toBe(true);
-        expect(requests[0].body.items[0].origin).toBe('Türkiye');
+        expect(requests[0].body.items[0].origin).toBe('TR');
     });
 
     test('getOrigins mensei listesini doner', async () => {
@@ -473,7 +473,7 @@ describe('origin (mensei) zorunlulugu', () => {
             },
         }, []);
 
-        const client = makeClient(port);
+        const client = makeClient(port, { autoftClientIp: '192.0.2.1' });
         const result = await client.getOrigins();
 
         expect(result.success).toBe(true);
@@ -491,7 +491,7 @@ describe('origin (mensei) zorunlulugu', () => {
 
         const client = makeClient(port);
         await client.getApprovedProductsV2({ origin: 'Türkiye' });
-        expect(requests[0].url).toContain('origin=T%C3%BCrkiye');
+        expect(requests[0].url).toContain('origin=TR');
     });
 });
 
@@ -518,7 +518,7 @@ describe('Digital Goods', () => {
     test('sendDigitalDelivery resmi PUT endpoint ve govdesini kullanir', async () => {
         const requests: RecordedRequest[] = [];
         const port = await createRecordingServer({
-            'PUT /integration/order/sellers/100/shipment-packages/555/alternative-delivery-digital': {
+            'PUT /integration/order/sellers/100/shipment-packages/555/alternative-delivery': {
                 status: 200,
                 body: {},
             },
@@ -548,7 +548,7 @@ describe('Digital Goods', () => {
 
     test('digital.good.business.unit.not.valid hatasi tespit edilir', async () => {
         const port = await createRecordingServer({
-            'PUT /integration/order/sellers/100/shipment-packages/555/alternative-delivery-digital': {
+            'PUT /integration/order/sellers/100/shipment-packages/555/alternative-delivery': {
                 status: 400,
                 body: { errors: [{ key: 'digital.good.business.unit.not.valid', message: 'Not a digital goods package' }] },
             },
@@ -814,8 +814,7 @@ describe('updateDeliveryOptionV2 normalizasyonu', () => {
 
         expect(result.success).toBe(true);
         expect(requests[0].body.items[0].deliveryOptions).toEqual({
-            deliveryDuration: 1,
-            fastDeliveryType: 'SAME_DAY_SHIPPING',
+            deliveryDuration: 0,
         });
         expect(requests[0].body.items[0].deliveryOption).toBeUndefined();
     });

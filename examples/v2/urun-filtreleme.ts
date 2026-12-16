@@ -123,10 +123,11 @@ async function onayliUrunleriListele() {
                     console.log(`       Fiyat: ${variant.price?.salePrice} TL | Stok Kodu: ${variant.stockCode}`);
                     console.log(`       Satista: ${variant.onSale} | Arsiv: ${variant.archived} | Kilitli: ${variant.locked}`);
 
-                    if (variant.deliveryOptions) {
-                        console.log(`       Teslimat: ${variant.deliveryOptions.deliveryDuration} gun`);
-                        if (variant.deliveryOptions.fastDeliveryOptions?.length) {
-                            variant.deliveryOptions.fastDeliveryOptions.forEach(fdo => {
+                    const delivery = variant.deliveryOption ?? variant.deliveryOptions;
+                    if (delivery) {
+                        console.log(`       Teslimat: ${delivery.deliveryDuration} gun`);
+                        if (delivery.fastDeliveryOptions?.length) {
+                            delivery.fastDeliveryOptions.forEach(fdo => {
                                 console.log(`       Hizli: ${fdo.deliveryOptionType} (kesim: ${fdo.deliveryDailyCutOffHour})`);
                             });
                         }

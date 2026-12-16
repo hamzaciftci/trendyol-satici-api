@@ -26,6 +26,8 @@ export const PRODUCT_ENDPOINTS = {
     CATEGORY_ATTRIBUTES: '/integration/product/product-categories/{categoryId}/attributes',
     PRODUCTS: '/integration/product/sellers/{supplierId}/products',
     PRODUCT_BY_ID: '/integration/product/sellers/{supplierId}/products/{productId}',
+    WARRANTY_DOCUMENTS: '/integration/sellers/{sellerId}/warranty-documents',
+    PRICE_AND_INVENTORY: '/integration/inventory/sellers/{sellerId}/products/price-and-inventory',
     BATCH_REQUESTS: '/integration/product/sellers/{supplierId}/products/batch-requests/{batchRequestId}',
 } as const;
 
@@ -34,22 +36,28 @@ export const PRODUCT_ENDPOINTS = {
 // ============================================
 
 export const ORDER_ENDPOINTS = {
-    ORDERS: '/integration/order/sellers/{supplierId}/orders',
+    ORDERS: '/integration/order/sellers/{supplierId}/v2/orders',
     /**
      * Sipariş Paketleri Stream (YENİ - 02.06.2026)
      * Cursor tabanlı; 10.000 kayıt limiti olmadan son 3 aylık veri taranabilir.
      */
     ORDERS_STREAM: '/integration/order/sellers/{supplierId}/orders/stream',
+    /** @deprecated V2 sorgularında orderNumber veya shipmentPackageIds kullanın. */
     ORDER_BY_ID: '/integration/order/sellers/{supplierId}/orders/{orderId}',
     SHIPMENT_PACKAGES: '/integration/order/sellers/{supplierId}/shipment-packages',
-    UPDATE_TRACKING: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/update-tracking',
-    UPDATE_STATUS: '/integration/order/sellers/{supplierId}/shipment-packages',
+    UPDATE_TRACKING: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/tracking-details',
+    BOX_INFO: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/box-info',
+    UPDATE_STATUS: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}',
+    MANUAL_DELIVER_PACKAGE: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/manual-deliver',
+    MANUAL_RETURN_PACKAGE: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/manual-return',
+    MANUAL_DELIVER_TRACKING: '/integration/order/sellers/{supplierId}/manual-deliver/{cargoTrackingNumber}',
+    MANUAL_RETURN_TRACKING: '/integration/order/sellers/{supplierId}/manual-return/{cargoTrackingNumber}',
     /**
      * Alternatif Teslimat ile Dijital Ürün Gönderimi (PUT)
      * Yalnızca businessUnit="Digital Goods" siparişlerde.
-     * @see https://developers.trendyol.com/reference/processalternativedeliverydigital
+     * @see https://developers.trendyol.com/docs/alternatif-teslimat-i%CC%87le-g%C3%B6nderim
      */
-    DIGITAL_DELIVER: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/alternative-delivery-digital',
+    DIGITAL_DELIVER: '/integration/order/sellers/{supplierId}/shipment-packages/{shipmentPackageId}/alternative-delivery',
 } as const;
 
 // ============================================
@@ -94,7 +102,7 @@ export const WEBHOOK_ENDPOINTS = {
 export const CLAIMS_ENDPOINTS = {
     CLAIMS: '/integration/order/sellers/{supplierId}/claims',
     CLAIM_BY_ID: '/integration/order/sellers/{supplierId}/claims/{claimId}',
-    CLAIM_ISSUE_REASONS: '/integration/order/sellers/{supplierId}/claims/issue-reasons',
+    CLAIM_ISSUE_REASONS: '/integration/order/claim-issue-reasons',
 } as const;
 
 // ============================================
@@ -110,7 +118,7 @@ export const FINANCE_ENDPOINTS = {
 // ============================================
 // PRODUCT V2 ENDPOINTS (Content-Based Model)
 // 10 Şubat 2026 - Barkod bazlı yapıdan content bazlı yapıya geçiş
-// Eski v1 servisleri 10 Ağustos 2026'da kapanacak
+// Eski v1 servisleri 15 Ekim 2026 itibarıyla kullanım dışı
 // ============================================
 
 export const PRODUCT_V2_ENDPOINTS = {
@@ -121,6 +129,7 @@ export const PRODUCT_V2_ENDPOINTS = {
     /** Ürün Filtreleme - Onaysız Ürün v2 */
     FILTER_UNAPPROVED: '/integration/product/sellers/{sellerId}/products/unapproved',
     /** Ürün Filtreleme - Onaylı Ürün v2 */
+    FILTER_INVENTORY_AND_PRICE: '/integration/product/sellers/{sellerId}/products/approved/inventory-and-price',
     FILTER_APPROVED: '/integration/product/sellers/{sellerId}/products/approved',
     /** Ürün Güncelleme - Onaysız Ürün v2 */
     UPDATE_UNAPPROVED: '/integration/product/sellers/{sellerId}/products/unapproved-bulk-update',
@@ -179,7 +188,8 @@ export const SELLER_ENDPOINTS = {
 export function buildEndpoint(endpoint: string, params: Record<string, string | number>): string {
     let result = endpoint;
     for (const [key, value] of Object.entries(params)) {
-        result = result.replace(`{${key}}`, String(value));
+        if (value === '.' || value === '..') throw new Error('Geçersiz yol parametresi');
+        result = result.replace(`{${key}}`, encodeURIComponent(String(value)));
     }
     return result;
 }
@@ -227,7 +237,7 @@ export function buildOriginsEndpoint(sellerId: string): string {
 /** AB Ürün Etiketi + Ortak Etiket endpoint'i (20.04.2026, is4P siparişleri) */
 export function buildCommonLabelsWithProductLabelsEndpoint(
     supplierId: string,
-    cargoTrackingNumber: string,
+    cargoTrackingNumber: string | number,
 ): string {
     return buildEndpoint(SELLER_ENDPOINTS.COMMON_LABELS_WITH_PRODUCT_LABELS, {
         supplierId,
@@ -268,11 +278,27 @@ export function buildCreateProductV2Endpoint(sellerId: string): string {
 }
 
 export function buildProductBasicInfoV2Endpoint(sellerId: string, barcode: string): string {
-    return buildEndpoint(PRODUCT_V2_ENDPOINTS.FILTER_BASIC_INFO, { sellerId, barcode });
+    return buildEndpoint(PRODUCT_V2_ENDPOINTS.FILTER_BASIC_INFO, { sellerId, barcode: encodeURIComponent(barcode) });
 }
 
 export function buildUnapprovedProductsV2Endpoint(sellerId: string): string {
     return buildEndpoint(PRODUCT_V2_ENDPOINTS.FILTER_UNAPPROVED, { sellerId });
+}
+
+export function buildInventoryAndPriceEndpoint(sellerId: string): string {
+    return buildEndpoint(PRODUCT_V2_ENDPOINTS.FILTER_INVENTORY_AND_PRICE, { sellerId });
+}
+
+export function buildPriceAndInventoryEndpoint(sellerId: string): string {
+    return buildEndpoint(PRODUCT_ENDPOINTS.PRICE_AND_INVENTORY, { sellerId });
+}
+
+export function buildBatchRequestResultEndpoint(supplierId: string, batchRequestId: string): string {
+    return buildEndpoint(PRODUCT_ENDPOINTS.BATCH_REQUESTS, { supplierId, batchRequestId: encodeURIComponent(batchRequestId) });
+}
+
+export function buildWarrantyDocumentEndpoint(sellerId: string): string {
+    return buildEndpoint(PRODUCT_ENDPOINTS.WARRANTY_DOCUMENTS, { sellerId });
 }
 
 export function buildApprovedProductsV2Endpoint(sellerId: string): string {

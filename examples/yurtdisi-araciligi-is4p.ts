@@ -20,24 +20,28 @@ const client = new TrendyolClient({
     supplierId: process.env.TRENDYOL_SUPPLIER_ID ?? 'SUPPLIER_ID',
     apiKey: process.env.TRENDYOL_API_KEY ?? 'API_KEY',
     apiSecret: process.env.TRENDYOL_API_SECRET ?? 'API_SECRET',
-    environment: 'production',
+    environment: 'sandbox',
 });
 
 async function main() {
     // 1. Son siparislerden is4P olanlari bul
-    const orders = await client.getRecentOrders(7, 50);
+    const orders = await client.getShipmentPackages({ size: 50 });
     if (!orders.success || !orders.data) {
         console.error('Siparisler alinamadi:', orders.error);
         return;
     }
 
-    const intermediaryOrders = orders.data.filter(o => o.is4P === true);
-    console.log(`${orders.data.length} paketten ${intermediaryOrders.length} tanesi Yurt Disi Araciligi (4P).`);
+    const intermediaryOrders = orders.data.content.filter(o => o.is4P === true);
+    console.log(`İlk sayfadaki ${orders.data.content.length} paketin ${intermediaryOrders.length} tanesi 4P.`);
 
     for (const order of intermediaryOrders) {
         console.log(`\nPaket #${order.shipmentPackageId} - ${order.orderNumber}`);
         // is4P siparislerde fatura adresi DSM Grup Danismanlik bilgileriyle donebilir
         console.log('  Fatura adresi:', order.invoiceAddress?.fullName ?? '-');
+        if (order.invoiceStatus === 'Rejected') {
+            console.log('  Fatura ret nedenleri:', order.invoiceRejectedReasonKeys ?? []);
+        }
+        if (order.invoiceStatus !== 'Invoiced') continue;
 
         // 2. AB Urun Etiketi + Kargo Etiketi al (gonderim icin zorunlu)
         if (order.cargoTrackingNumber) {

@@ -1,7 +1,7 @@
 {
 	"name": "trendyol-satici-api",
-	"version": "3.0.0",
-	"description": "Trendyol Marketplace Satıcı API'si için TypeScript client. v2 content-based ürün modeli, origin (menşei), sipariş stream, video, Digital Goods, Yurt Dışı Aracılığı (is4P), iade, finans ve müşteri soruları yönetimi. Otomatik 429 retry/backoff destekli.",
+	"version": "4.0.0",
+	"description": "Trendyol Marketplace Satıcı API'si için TypeScript client. v2 content-based ürün modeli, origin (menşei), sipariş stream, video, Digital Goods, Yurt Dışı Aracılığı (is4P), iade, finans ve müşteri soruları yönetimi. Türkiye, International Marketplace ve AutoFT için 162 tipli API işlemi.",
 	"keywords": [
 		"trendyol",
 		"trendyol-api",
@@ -47,11 +47,18 @@
 	"types": "dist/index.d.ts",
 	"files": [
 		"dist",
+		".github/assets/banner.svg",
+		"examples",
+		"scripts/generate-api.py",
+		"src",
+		"docs",
+		"CHANGELOG.md",
 		"README.md",
 		"LICENSE"
 	],
 	"scripts": {
 		"build": "tsc",
+		"check": "npm run build && tsc -p tsconfig.check.json && jest --runInBand",
 		"dev": "tsc --watch",
 		"test": "jest",
 		"test:legacy": "npx ts-node test.ts",

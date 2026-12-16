@@ -2,7 +2,7 @@
  * v1 -> v2 Migration Ornegi
  *
  * Bu dosya, mevcut v1 kodunuzu v2'ye nasil gecireceginizi gosterir.
- * v1 servisleri 10 Agustos 2026'da kapanacak.
+ * v1 servisleri 15 Ekim 2026 itibarıyla kullanım dışı.
  *
  * Calistirmak icin:
  *   npx ts-node examples/v2/migration-v1-to-v2.ts
@@ -21,7 +21,7 @@ async function main() {
     // URUN LISTELEME: v1 vs v2
     // ============================================
 
-    // ESKI (v1) - deprecated, 10 Agustos 2026'da kapanacak
+    // ESKI (v1) - deprecated, 15 Ekim 2026 itibarıyla kullanım dışı
     // const products = await client.getProducts({ approved: true, size: 50 });
 
     // YENI (v2) - Onayli urunler icin
