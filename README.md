@@ -6,66 +6,113 @@
 
 # Trendyol Satıcı API
 
-Node.js servisinizden Trendyol mağazanıza bağlanın. Türkiye’deki ve yurt dışındaki mağazalarınızda ürün varyantlarını ve stokları eşitleyin, sipariş paketlerini akış üzerinden okuyun ve ödemeleri karşılaştırın.
+**Trendyol mağazanızı kendi stok, sipariş veya muhasebe yazılımınıza bağlayın.** Bu açık kaynaklı Node.js kütüphanesi, geliştiricilere Trendyol’dan veri okumak ve mağazaya güncelleme göndermek için hazır fonksiyonlar sunar.
 
-Bu bağımsız TypeScript SDK’sı **çalışma zamanında ek paket gerektirmez**. Sık kullanılan işlemler için `TrendyolClient` metotlarını kullanın. `client.api` üzerinden Türkiye Pazaryeri, International Marketplace ve AutoFT için [162 tipli işleme](docs/coverage.md) erişebilirsiniz.
+Mağazanızda M beden bir tişörtün sonuncusunu sattığınızı düşünün. Kasa yazılımınız o bedenin barkodunu ve yeni stok miktarını (`0`) Trendyol’a gönderebilir. Böylece satıcı panelinde ürünü arayıp stok miktarını elle değiştirmeniz gerekmez. S ve L bedenlerinin stokları aynı kalır.
 
-[CHANGELOG](#changelog) · [Kurulum](#kurulum) · [Hızlı başlangıç](#hızlı-başlangıç) · [Kullanım örnekleri](#kullanım-örnekleri) · [Mimari](#mimari) · [Test](#test) · [Dağıtım](#dağıtım)
+| İşiniz | Uygulamanız ne yapabilir? | Ne kazanırsınız? |
+| --- | --- | --- |
+| Sipariş hazırlığı | Yeni siparişleri deponun hazırlık listesine aktarabilir. | Paket bilgilerini tek tek kopyalamazsınız. |
+| Toplu stok ve fiyat güncelleme | Değişen ürünleri birlikte gönderip her satırın sonucunu kontrol edebilir. | Yalnızca güncellenemeyen ürünleri inceleyebilirsiniz. |
+| Ödeme kontrolü | Trendyol ödeme kayıtlarını muhasebe yazılımınıza aktarabilir. | Ödemeleri satışlarınızla aynı ekranda karşılaştırabilirsiniz. |
 
-## CHANGELOG
+**Kurunca eşitleme kendiliğinden başlar mı?** Hayır. Geliştiriciniz bu bağımsız yazılım geliştirme kitini (SDK) uygulamanıza ekler. Hangi ürünlerin ne zaman güncelleneceğini ve başarısız işlemlerin nasıl takip edileceğini uygulamanız belirler. Siz kendi ekranlarınızı kullanmaya devam edersiniz.
 
-**Son değişiklik · [Henüz sürüme girmeyen belge değişiklikleri](CHANGELOG.md#unreleased)**
+**Denemek için ne gerekir?** JavaScript veya TypeScript kullanabilirsiniz. İlk kurulum kontrolü için Trendyol hesabı gerekmez. Ürünleri listelemek için Trendyol test mağazasına erişiminiz olmalı.
 
-[GitHub About](https://github.com/hamzaciftci/trendyol-satici-api) açıklaması artık Türkçe ve depoyu [`e-ticaret`](https://github.com/topics/e-ticaret) ile [`trendyol-satici-api`](https://github.com/topics/trendyol-satici-api) etiketlerinden bulabilirsiniz. [Katkı rehberi](CONTRIBUTING.md#review-github-about), her değişiklikte açıklamayı, site bağlantısını ve etiketleri README ile karşılaştırma adımını içeriyor.
-
-**Son SDK sürümü · [v4.0.0](CHANGELOG.md#400---2026-12-16) · 16 Aralık 2026**
-
-`client.api` Türkiye, International Marketplace ve AutoFT için 162 tipli işlem sunuyor. Sipariş akışı uzun tarih aralıklarını 14 günlük dönemlere bölüyor. Varsayılan olarak yalnızca GET istekleri otomatik tekrarlanıyor.
-
-**v4’e geçiş**
-
-Türkiye Pazaryeri’nde ürün oluştururken, onaysız ürünleri veya onaylı varyantları güncellerken iki harfli ülke kodunu `origin` alanında gönderin. AutoFT işlemleri ve `getOrigins()` için sunucunuzun dış IPv4 adresini `autoftClientIp` ile belirtin.
-
-[Tüm değişiklikler ve geçiş notları](CHANGELOG.md)
+[Kurulum](#kurulum) · [Hızlı başlangıç](#hızlı-başlangıç) · [Kullanım örnekleri](#kullanım-örnekleri) · [Mimari](#mimari) · [Test](#test) · [Dağıtım](#dağıtım) · [CHANGELOG](#changelog)
 
 ## Kurulum
 
-Node.js 18 veya üzeriyle [v4.0.0 sürümünün derlenmiş paketini](https://github.com/hamzaciftci/trendyol-satici-api/releases/tag/v4.0.0) kullanın. Kurulumdan önce [SHA-256 sağlama toplamını doğrulayabilirsiniz](docs/architecture.md#verify-the-release-package).
+### 1. Node.js ve npm sürümlerini kontrol edin
+
+Terminalde şu iki komutu çalıştırın.
 
 ```sh
-npm install https://github.com/hamzaciftci/trendyol-satici-api/releases/download/v4.0.0/trendyol-satici-api-4.0.0.tgz
+node --version
+npm --version
 ```
 
-**v3’ten mi geçiyorsunuz?** Kurulumdan önce [v4.0.0 geçiş notlarını](CHANGELOG.md#400---2026-12-16) inceleyin.
+SDK için Node.js 18 veya üzeri ve paket yöneticisi npm gerekir. Komutlar bulunamazsa [Node.js’in LTS sürümünü](https://nodejs.org/) npm ile birlikte kurup terminali yeniden açın. Aşağıdaki ayar dosyasını doğrudan kullanmak için Node.js 22 veya üzerini öneririz.
+
+### 2. Proje klasörünü hazırlayın
+
+**Mevcut bir projeniz varsa** terminalde `package.json` dosyanızın bulunduğu klasöre geçip 3. adıma atlayın.
+
+**Sıfırdan deniyorsanız** ayrı bir klasör oluşturun. `npm init -y` bu klasörde projenizin `package.json` dosyasını oluşturur.
+
+```sh
+mkdir trendyol-demo
+cd trendyol-demo
+npm init -y
+```
+
+### 3. Paketi kurun
+
+Proje klasöründe [v4.0.0 sürümünün derlenmiş paketini](https://github.com/hamzaciftci/trendyol-satici-api/releases/tag/v4.0.0) GitHub’dan kurun. Önce [SHA-256 sağlama toplamını doğrulayabilirsiniz](docs/architecture.md#verify-the-release-package). v3 kullanıyorsanız [geçiş notlarını](CHANGELOG.md#400---2026-12-16) inceleyin.
+
+```sh
+npm install --ignore-scripts https://github.com/hamzaciftci/trendyol-satici-api/releases/download/v4.0.0/trendyol-satici-api-4.0.0.tgz
+```
+
+### 4. Kurulumu hesap kullanmadan doğrulayın
+
+Aynı klasörde aşağıdaki komutu çalıştırın. Komut Trendyol’a bağlanmadan kurulu sürümü okur ve ürünün menşe ülkesini iki harfli koda çevirir.
+
+```sh
+node -e "const sdk = require('trendyol-satici-api'); console.log(sdk.SDK_VERSION, sdk.normalizeProductOrigin('Türkiye'))"
+```
+
+`4.0.0 TR` görüyorsanız kurulum tamamdır.
 
 ## Hızlı başlangıç
 
-Satıştaki ilk on onaylı ürünü listelemek için test mağazanızın kimlik bilgilerini uygulamanız üzerinden aşağıdaki üç ortam değişkenine yükleyin. Bu bilgileri kaynak koduna veya loglara yazmayın. Erişim için [Partner Paneli’ne](https://partner.trendyol.com/) ve [sandbox kurulumuna](docs/usage.tr.md#test-ortamı) bakın.
+Bu örnek **yalnızca test mağazasından veri okur**. Satışta olan en fazla 10 onaylı ürünü listeler. Ürünleri, fiyatları veya stokları değiştirmez.
+
+### Test mağazasına erişim alın
+
+[Trendyol’un test ortamı rehberini](https://developers.trendyol.com/docs/3-canl%C4%B1-test-ortam-bilgileri) izleyerek uygulamayı çalıştıracağınız ağın çıkış IP adresine erişim izni verin. Test satıcı panelinde **Hesap Bilgilerim** bölümünden test mağazanızın satıcı numarasını, API anahtarını ve API gizli anahtarını alın. [Canlı paneldeki](https://partner.trendyol.com/) bilgiler farklıdır.
+
+Proje klasörünün **bir üstünde**, Git deposunun dışında `trendyol-sandbox.env` adlı bir dosya oluşturun. Her satırda `=` işaretinden sonra sırasıyla satıcı numaranızı, API anahtarınızı ve API gizli anahtarınızı yazın. Bu değerleri koda, Git’e veya günlüklere eklemeyin.
+
+```dotenv
+TRENDYOL_SANDBOX_SUPPLIER_ID=
+TRENDYOL_SANDBOX_API_KEY=
+TRENDYOL_SANDBOX_API_SECRET=
+```
+
+### Ürünleri okuyan dosyayı oluşturun
+
+`package.json` ile aynı klasörde `products.cjs` dosyasını oluşturup aşağıdaki JavaScript kodunu kaydedin.
 
 > [!IMPORTANT]
-> `environment: 'sandbox'` değerini açıkça belirtin. Bu alanı atlarsanız SDK **production** ortamına bağlanır.
+> `environment: 'sandbox'` ayarını koruyun. Bu ayarı atlarsanız SDK **canlı mağaza ortamına** (`production`) bağlanır.
 
-```typescript
-import { TrendyolClient } from 'trendyol-satici-api';
+```js
+const { TrendyolClient } = require('trendyol-satici-api');
 
 async function listProducts() {
-  const { TRENDYOL_SUPPLIER_ID, TRENDYOL_API_KEY, TRENDYOL_API_SECRET } = process.env;
-  if (!TRENDYOL_SUPPLIER_ID || !TRENDYOL_API_KEY || !TRENDYOL_API_SECRET) {
-    throw new Error('Missing sandbox credentials');
+  const supplierId = process.env.TRENDYOL_SANDBOX_SUPPLIER_ID;
+  const apiKey = process.env.TRENDYOL_SANDBOX_API_KEY;
+  const apiSecret = process.env.TRENDYOL_SANDBOX_API_SECRET;
+  if (!supplierId || !apiKey || !apiSecret) {
+    throw new Error('Test mağazası bilgileri eksik');
   }
 
   const client = new TrendyolClient({
-    supplierId: TRENDYOL_SUPPLIER_ID,
-    apiKey: TRENDYOL_API_KEY,
-    apiSecret: TRENDYOL_API_SECRET,
+    supplierId,
+    apiKey,
+    apiSecret,
     environment: 'sandbox',
     rateLimiting: true,
   });
 
   const result = await client.getApprovedProductsV2({ status: 'onSale', size: 10 });
-  if (!result.success) throw new Error('Product query failed (' + result.statusCode + ')');
+  if (!result.success) throw new Error('Ürün sorgusu başarısız (' + result.statusCode + ')');
 
-  for (const product of result.data?.content ?? []) {
+  const products = result.data?.content ?? [];
+  if (products.length === 0) console.log('Satışta ürün bulunamadı.');
+  for (const product of products) {
     console.log(product.contentId, product.variants?.length ?? 0);
   }
 }
@@ -76,15 +123,33 @@ listProducts().catch((error) => {
 });
 ```
 
-Her satır bir içerik kimliğini ve varyant sayısını gösterir. Sayfa boşsa çıktı üretilmez. `data` alanını okumadan önce `success` değerini kontrol edin. Doğrulama ve akış sırasında oluşabilecek istisnaları ayrıca ele alın.
+### Çalıştırın ve sonucu kontrol edin
+
+Node.js 22 veya üzeriyle proje klasöründe şu komutu çalıştırın. Node.js dosyadaki değerleri programın `process.env` üzerinden okuyabileceği ortam değişkenlerine yükler. **Aynı adla önceden tanımlanmış ortam değişkenleri dosyadaki değerlere göre önceliklidir.** Bunların test mağazanıza ait olduğunu kontrol edin.
+
+```sh
+node --env-file=../trendyol-sandbox.env products.cjs
+```
+
+Daha eski bir Node.js sürümünde üç değişkeni önce çalıştırma ortamınızda tanımlayın. Değişkenler zaten tanımlıysa `node products.cjs` yeterlidir.
+
+| Terminalde gördüğünüz sonuç | Anlamı ve sonraki adım |
+| --- | --- |
+| Örneğin `12345 3` | İçerik kimliği `12345` olan ürünün üç varyantı var. İkinci sayı beden veya renk gibi seçeneklerin sayısını gösterir. |
+| `Satışta ürün bulunamadı.` | Sorgu başarılı oldu. Test mağazasında satışta olan onaylı bir ürün bulunamadı. |
+| `Test mağazası bilgileri eksik` | Program istek göndermeden durdu. Üç değişkenin de dolu olduğunu kontrol edin. |
+| `401` veya `403` | Test mağazasının kimlik bilgilerini ve ürün okuma yetkisini kontrol edin. |
+| `503` | [Test ortamı için izin verilen IP adreslerini](docs/usage.tr.md#test-ortamı) kontrol edin. Erişim izni varsa daha sonra tekrar deneyin. |
 
 ## Kullanım örnekleri
+
+İlk örnekteki gibi `data` alanını okumadan önce `success` değerini kontrol edin. Doğrulama ve akış sırasında oluşabilecek istisnaları ayrıca ele alın.
 
 | İşlem | Başlangıç metodu | Dikkat edilecek nokta |
 | --- | --- | --- |
 | [Ürün oluşturma](examples/v2/urun-yaratma.ts) | `createProductV2` | Türkiye’de iki harfli menşei kodu kullanın. İçeriği kimlikle, varyantı barkodla güncelleyin. |
 | [Stok eşitleme](docs/usage.tr.md#stok-fiyat-ve-toplu-işlem) | `updatePriceAndInventory` | Yalnız değişiklikleri gönderin. Dönen toplu işlem kimliğiyle `getBatchRequestResult` çağırıp her satırı kontrol edin. |
-| [Sipariş akışını okuma](examples/siparis-stream.ts) | `streamShipmentPackages` | Tarih aralıklarını bölmek ve sayfaları sırayla okumak için asenkron yineleyiciyi kullanın. |
+| [Sipariş akışını okuma](examples/siparis-stream.ts) | `streamShipmentPackages` | SDK uzun sorguları 14 günlük dönemlere böler ve sayfaları sırayla okur. |
 | [Dijital teslimat](examples/digital-goods-teslimat.ts) | `sendDigitalDelivery` | Önce sandbox ortamında paket türünü kontrol edin. Teslimat müşteriye SMS ve e-posta gönderebilir. |
 | [4P etiketlerini alma](examples/yurtdisi-araciligi-is4p.ts) | `getCommonLabelsWithProductLabels` | Kargo ve ürün etiketlerini birlikte istemeden önce `is4P` alanını kontrol edin. |
 | [Ödeme mutabakatı](docs/usage.tr.md#finans) | `getSettlements` | İşlem türlerini belirtin ve en fazla 15 günlük bir tarih aralığı kullanın. |
@@ -92,6 +157,8 @@ Her satır bir içerik kimliğini ve varyant sayısını gösterir. Sayfa boşsa
 İade, müşteri soruları, dosya yükleme, yurt dışı mağazalar ve AutoFT için [kullanım kılavuzuna](docs/usage.tr.md) bakın. Trendyol rehberleri ile OpenAPI tanımları arasındaki farklar [servis kataloğunda](docs/coverage.md) ve [duyuru incelemesinde](docs/changelog-audit.md) açıklanır.
 
 ## Mimari
+
+SDK çalışma zamanında ek paket gerektirmez. Sık kullanılan işlemler için `TrendyolClient` metotlarını kullanın. `client.api` üzerinden Türkiye Pazaryeri, International Marketplace ve AutoFT için [162 tipli işleme](docs/coverage.md) erişebilirsiniz.
 
 [Üst düzey metotlar](src/client.ts) uzun sipariş sorgularını bölme gibi işleri üstlenir. [API katmanı](src/api.ts), [OpenAPI sözleşmelerinden](src/generated.ts) üretilen tiplere `RequestOf` ve `ResponseOf` ile erişim sağlar. İki katman da kimlik doğrulama, zaman aşımı ve tekrarlar için aynı [HTTP istemcisini](src/http.ts) kullanır.
 
@@ -114,4 +181,20 @@ npm run check
 
 SDK uygulamanızın içinde çalışır. Yerelde paket oluşturmak için sırasıyla `npm run build` ve `npm pack --ignore-scripts` çalıştırın. Dağıtım için [sürüm paketini](https://github.com/hamzaciftci/trendyol-satici-api/releases) projenizde sabitleyin ve kilit dosyasını sürüm kontrolüne ekleyin. Ayrı kimlik bilgileriyle `production` ortamına geçmeden önce satıcı izinlerini sandbox ortamında doğrulayın.
 
-[Katkı rehberi](https://github.com/hamzaciftci/trendyol-satici-api/blob/main/CONTRIBUTING.md) · [Güvenlik](https://github.com/hamzaciftci/trendyol-satici-api/blob/main/SECURITY.md) · [Sürüm notları](CHANGELOG.md) · [MIT lisansı](LICENSE)
+## CHANGELOG
+
+**Son değişiklik · [Henüz sürüme girmeyen belge değişiklikleri](CHANGELOG.md#unreleased)**
+
+Yeni rehberle kurulumu Trendyol hesabı olmadan doğrulayabilir, ardından test mağazasındaki ürünleri değiştirmeden listeleyebilirsiniz.
+
+**Son SDK sürümü · [v4.0.0](CHANGELOG.md#400---2026-12-16) · 16 Aralık 2026**
+
+`client.api` Türkiye, International Marketplace ve AutoFT için 162 tipli işlem sunuyor. Sipariş akışı uzun tarih aralıklarını 14 günlük dönemlere bölüyor. Varsayılan olarak yalnızca GET istekleri otomatik tekrarlanıyor.
+
+**v4’e geçiş**
+
+Türkiye Pazaryeri’nde ürün oluştururken, onaysız ürünleri veya onaylı varyantları güncellerken iki harfli ülke kodunu `origin` alanında gönderin. AutoFT işlemleri ve `getOrigins()` için sunucunuzun dış IPv4 adresini `autoftClientIp` ile belirtin.
+
+[Tüm değişiklikler ve geçiş notları](CHANGELOG.md)
+
+[Katkı rehberi](https://github.com/hamzaciftci/trendyol-satici-api/blob/main/CONTRIBUTING.md) · [GitHub About kontrolü](CONTRIBUTING.md#review-github-about) · [Güvenlik](https://github.com/hamzaciftci/trendyol-satici-api/blob/main/SECURITY.md) · [Sürüm notları](CHANGELOG.md) · [MIT lisansı](LICENSE)

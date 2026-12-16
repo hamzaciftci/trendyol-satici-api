@@ -9,6 +9,7 @@ versiyonlama [Semantic Versioning](https://semver.org/lang/tr/) standardına uyg
 
 ### Dokümantasyon
 
+- [Türkçe](README.md) ve [İngilizce](README.en.md) başlangıç rehberleri, Trendyol mağazanızı kendi yazılımınıza nasıl bağlayabileceğinizi örneklerle açıklıyor. Kurulumu satıcı hesabı olmadan doğrulayabilir, ardından test mağazanızda salt okunur bir ürün sorgusu çalıştırabilirsiniz.
 - [Türkçe](README.md#changelog) ve [İngilizce](README.en.md#changelog) README özetleri artık v4’e geçerken hangi işlemlerde `origin` ve `autoftClientIp` gerektiğini açıklıyor ve katkıda bulunanları GitHub About kontrolüne yönlendiriyor.
 - GitHub About açıklaması Türkçeleştirildi. Mevcut etiketlere `e-ticaret` ve `trendyol-satici-api` eklendi. [Katkı rehberine](CONTRIBUTING.md#review-github-about) her değişiklikte About alanını kontrol etme adımı eklendi.
 - [Türkçe README](README.md) ana sayfa oldu. [İngilizce README](README.en.md) ayrı dosyaya taşındı. İki dilde de son değişikliği ve yayımlanan son SDK sürümünü gösteren bir CHANGELOG bölümü eklendi.
