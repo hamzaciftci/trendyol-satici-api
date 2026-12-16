@@ -47,7 +47,7 @@
   <text x="600" y="152" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="64" font-weight="800" fill="url(#title)">Trendyol Satıcı API</text>
 
   <!-- Alt başlık -->
-  <text x="600" y="196" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="20" font-weight="400" fill="#C9C4BE">Modern TypeScript SDK &#8212; v2 Content-Based Ürün Modeli ile tam uyumlu</text>
+  <text x="600" y="196" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="20" font-weight="400" fill="#C9C4BE">TypeScript SDK &#8212; Türkiye Marketplace, International Marketplace ve AutoFT</text>
 
   <!-- Özellik çipleri -->
   <g font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="600">
@@ -69,7 +69,7 @@
 
   <!-- Alt bilgi satırı -->
   <g font-family="'Segoe UI', Arial, sans-serif" font-size="14" fill="#8D8781">
-    <text x="600" y="300" text-anchor="middle">TypeScript 5 &#160;&#183;&#160; Node.js 18+ &#160;&#183;&#160; Sıfır Bağımlılık &#160;&#183;&#160; Otomatik 429 Retry &#160;&#183;&#160; 68 Test &#160;&#183;&#160; MIT</text>
+    <text x="600" y="300" text-anchor="middle">TypeScript 5 &#160;&#183;&#160; Node.js 18+ &#160;&#183;&#160; Ürün ve Sipariş V2 &#160;&#183;&#160; OpenAPI &#160;&#183;&#160; MIT</text>
   </g>
 
   <!-- Çerçeve -->

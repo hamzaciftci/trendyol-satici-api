@@ -1,178 +1,127 @@
-<div align="center">
+# Trendyol Seller API
 
-<img src=".github/assets/banner.svg" alt="Trendyol Seller API — Modern TypeScript SDK" width="100%" />
+[Türkçe](README.md) · [Service coverage](docs/coverage.md) · [Changelog audit](docs/changelog-audit.md) · [Release notes](CHANGELOG.md)
 
-<br/>
-<br/>
+A TypeScript SDK for Trendyol Marketplace on Node.js 18+, with no external runtime dependencies. `TrendyolClient` provides high-level methods for common workflows. `client.api` exposes 162 typed operations generated from the Türkiye, International Marketplace and AutoFT OpenAPI references.
 
-[![Version](https://img.shields.io/badge/version-3.0.0-F27A1A.svg?style=for-the-badge)](https://github.com/hamzaciftci/trendyol-satici-api/releases)
-[![Tests](https://img.shields.io/badge/tests-68%20passed-success.svg?style=for-the-badge&logo=jest&logoColor=white)](#tests)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-3178C6.svg?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-18+-339933.svg?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
+> **v4.0.0** · [Migrating from v3](CHANGELOG.md#400---2026-12-16). Review the new origin, AutoFT, retry and order query rules before upgrading. Confirm your seller permissions and workflows in the sandbox.
 
-**Type-safe, zero-dependency TypeScript/Node.js SDK for stores selling on Trendyol Marketplace**
+## Install
 
-v3.0 — Full compliance with the official Trendyol changelog (March–June 2026)
-
-🇹🇷 [Türkçe](./README.md) &nbsp;·&nbsp; English
-
-</div>
-
----
-
-## Important Deadlines
-
-| Date | Change |
-|------|--------|
-| **June 30, 2026** | `origin` (country of origin) field became **REQUIRED** in product services |
-| **August 10, 2026** | Legacy v1 barcode-based product services **SHUT DOWN** — migrate to v2 |
-| June 8, 2026 | getShipmentPackage max accessible records: **10,000** (excess → 429) |
-| March 27, 2026 | Q&A rate limits: fetch 1,000 req/min, answer 500 req/min |
-| March 5, 2026 | Order queries limited to the last **30 days** |
-
-## What's New in v3.0.0
-
-| Official changelog | Feature | SDK |
-|--------------------|---------|-----|
-| 26.06.2026 | Stage customer question creation | `createStageQuestion()` (sandbox only) |
-| 02.06.2026 | 10,000-record limit + cursor-based streaming | `streamShipmentPackages()` async iterator, `getShipmentPackagesStream()` |
-| 13.05.2026 | Origin as an independent field | `origin` field + `getOrigins()` lookup |
-| 20.04.2026 | International Intermediary model (Romania, 4P) | `is4P` field + `getCommonLabelsWithProductLabels()` |
-| 08.04.2026 | Product video services | `createProductVideo()`, `getProductVideos()` |
-| 02.04.2026 | Order field renames | New field names + `cancelledBy/cancelReason/cancelReasonCode` |
-| 18.03.2026 | Platform Service Fee filter | `transactionSubType: 'PlatformServiceFee'` |
-| 17.03.2026 | Q&A service limits | Optional `rateLimiting: true` + automatic 429 backoff |
-| 16.03.2026 | Digital Goods `businessUnit` | `isDigitalGoodsOrder()`, `getDigitalGoodsLines()` helpers |
-| 05.03.2026 | 30-day order query limit | Descriptive error + stream redirection |
-
-Plus a **hardened HTTP layer**: timeouts, exponential-backoff retry on 429/5xx,
-`Retry-After` support, normalized Trendyol error bodies, credential-leak protection.
-
-## Installation
+Install the prebuilt package from [GitHub Releases](https://github.com/hamzaciftci/trendyol-satici-api/releases/tag/v4.0.0) with Node.js 18 or later.
 
 ```bash
-git clone https://github.com/hamzaciftci/trendyol-satici-api.git
-cd trendyol-satici-api
-npm install
-npm run build
+npm install https://github.com/hamzaciftci/trendyol-satici-api/releases/download/v4.0.0/trendyol-satici-api-4.0.0.tgz
 ```
 
-## Configuration
-
-Use environment variables via a `.env` file (already in `.gitignore`) — never commit credentials:
-
-```bash
-TRENDYOL_SUPPLIER_ID=123456
-TRENDYOL_API_KEY=...
-TRENDYOL_API_SECRET=...
-TRENDYOL_ENVIRONMENT=production
-```
+Supply credentials for the target environment via environment variables. Your application must load any `.env` file. Keep secrets out of source control and logs.
 
 ```typescript
-import { TrendyolClient } from 'trendyol-satici-api';
+import { TrendyolClient, PRODUCT_ORIGINS, calculateSgrPrice } from 'trendyol-satici-api';
 
-const client = new TrendyolClient({
+const config = {
     supplierId: process.env.TRENDYOL_SUPPLIER_ID!,
     apiKey: process.env.TRENDYOL_API_KEY!,
     apiSecret: process.env.TRENDYOL_API_SECRET!,
-    environment: 'production',   // or 'sandbox' (stage)
-    timeout: 30000,              // optional
-    retry: { maxRetries: 2 },    // optional; automatic 429/5xx retry (default on)
-    rateLimiting: true,          // optional; client-side Q&A rate limiting
-});
+    environment: 'sandbox' as const,
+    integratorName: 'SelfIntegration',
+    timeout: 30_000,
+    rateLimiting: true,
+    retry: { maxRetries: 2, initialDelayMs: 500, maxDelayMs: 10_000 },
+};
+const client = new TrendyolClient(config);
 ```
 
-| Environment | URL |
-|-------------|-----|
-| Production | `https://apigw.trendyol.com` |
-| Sandbox (Stage) | `https://stageapigw.trendyol.com` |
+- `sandbox` targets `stageapigw.trendyol.com`. Omitting `environment` selects `production` at `apigw.trendyol.com`. Credentials and identifiers may differ between environments.
+- The client sends Basic Auth and a `User-Agent` of `{supplierId} - {integratorName}`. The integrator name accepts 1–30 alphanumeric characters and defaults to `SelfIntegration`.
+- `rateLimiting: true` enables per-client service limits. Set `listingLimit` to your seller tier. The lowest tier is used by default. Separate processes do not share counters.
+- By default only GET requests retry on 429, 500, 502, 503 and 504. A `Retry-After` delay above `maxDelayMs` stops retries. Set `retry: false` to disable them. Only enable `retry.retryWrites` if you handle duplicate writes.
+- Check `success` and `statusCode` before reading `data`. Failures may carry `error` and `errors`. Local validation and stream failures can throw.
 
-## Quick Start (v2, content-based)
+## Products and inventory
+
+Run each snippet in an async function with the client above. Use your own sandbox identifiers for writes.
 
 ```typescript
-// origin is REQUIRED as of June 30, 2026 — fetch valid values first
-const origins = await client.getOrigins();
-
-const result = await client.createProductV2({
-    items: [{
-        barcode: '1234567890',
-        title: 'Sample Product',
-        description: '<p>Description</p>',
-        productMainId: 'MAIN-001',
-        brandId: 1791,
-        categoryId: 411,
-        quantity: 100,
-        stockCode: 'STK-001',
-        origin: 'Türkiye',            // REQUIRED
-        dimensionalWeight: 2,
-        listPrice: 199.99,
-        salePrice: 149.99,
-        vatRate: 10,
-        images: [{ url: 'https://example.com/img.jpg' }],
-        attributes: [{ attributeId: 338, attributeValueIds: [6980] }],
-    }],
-});
+console.log(PRODUCT_ORIGINS.TR);
+const products = await client.getApprovedProductsV2({ status: 'onSale', size: 50 });
+if (!products.success) throw new Error(products.error);
+for (const content of products.data?.content ?? []) {
+    for (const variant of content.variants ?? []) {
+        console.log(content.contentId, variant.barcode, variant.stock?.quantity, variant.channels);
+    }
+}
+const inventory = await client.getApprovedProductsInventoryAndPrice({ barcodes: ['SKU-42'] });
 ```
 
-## Orders: Regular vs Streaming
+- Use [V2 product methods](examples/v2/migration-v1-to-v2.ts). The V1 guide gives 15 October 2026 as the retirement date. Update content by `contentId` and variants by barcode. Sending `null` can clear an existing field. Include all attributes when editing attributes.
+- From 16 December 2026 the Türkiye marketplace requires a two-letter `origin` for creation, unapproved updates and approved variant updates. Use `PRODUCT_ORIGINS` for the marketplace code list. `getOrigins()` is the AutoFT lookup.
+- `deliveryDuration` is `0` for same-day shipping and `1` for next-day shipping. Legacy `1 + SAME_DAY_SHIPPING` becomes `0`. Delivery updates use `deliveryOptions`. Use `channels` only on approved variants. Türkiye supports `CORE` and `LUXE` subject to eligibility. An empty list is invalid.
+- Query up to 50 barcodes. Approved and unapproved lists return up to 100 and 1,000 items per page respectively. Use `nextPageToken` beyond the 10,000-record window.
 
 ```typescript
-// Regular query — max 30 days back, max 10,000 records
-const orders = await client.getRecentOrders(7);
-
-// Streaming — last 3 months, no record cap, cursor-based
-for await (const pkg of client.streamShipmentPackages({ packageItemStatuses: 'Delivered' })) {
-    console.log(pkg.shipmentPackageId, pkg.orderNumber);
+const result = await client.updatePriceAndInventory({
+    items: [{ barcode: 'SKU-42', quantity: 0 }],
+});
+if (result.success && result.data) {
+    const batch = await client.getBatchRequestResult(result.data.batchRequestId);
+    if (batch.success) console.log(batch.data?.items.map(item => item.status));
 }
 ```
 
-> The stream response has **no** `totalElements`/`totalPages`/`page` fields;
-> pagination uses `hasMore` + `nextCursor` (handled automatically by the iterator).
+Send only changed stock or prices, up to 1,000 items and 20,000 units per barcode. Avoid repeating the same request within 15 minutes. Batch results are available for four hours. Inventory updates may only expose per-item `status` and `failureReasons`.
 
-## Feature Highlights
+## Orders and delivery
 
-- **Digital Goods**: `isDigitalGoodsOrder()`, `getDigitalGoodsLines()`,
-  `sendDigitalDelivery()` (official `PUT .../alternative-delivery-digital`),
-  `isDigitalGoodsBusinessUnitError()` for `digital.good.business.unit.not.valid`.
-- **International Intermediary (4P / Romania)**: `order.is4P` flag,
-  `getCommonLabelsWithProductLabels(trackingNumber, 'PDF' | 'ZPL')` for EU product +
-  cargo labels. Invoice address / return customer names may return "DSM Grup Danışmanlık".
-- **Videos**: `createProductVideo()` (.mp4/.mov, ≤500 MB, 8–120 s, 200 req/min),
-  `getProductVideos()` for processing/approval status (1,000 req/min).
-- **Finance**: `getOtherFinancials({ transactionType: 'DeductionInvoices', transactionSubType: 'PlatformServiceFee', ... })`
-  — the SDK validates the DeductionInvoices requirement.
-- **Stage Q&A testing**: `createStageQuestion()` — sandbox-only, guarded by the SDK.
-- **v1 deprecation**: `getProducts()`, `getProductByBarcode()`, `getCategoryAttributes()`
-  are `@deprecated`; v1 shuts down on August 10, 2026.
+`getShipmentPackages` returns a paginated response. `getOrders` returns its content array. Regular queries cover the last 30 days, with 14 days per request, 200 packages per page and a 10,000-record window. Timestamps are in milliseconds. Trendyol documents `orderDate` as GMT+3 and `createdDate` as GMT. Raw timestamps are preserved.
 
-## Breaking Changes in v3.0.0
-
-1. `CreateProductV2Item.origin` is now required (validated at runtime too).
-2. `sendDigitalDelivery()` now requires `trackingInfo` (customer phone) and uses the
-   official PUT endpoint/body.
-3. `updateDeliveryOptionV2()` targets the official `delivery-info-bulk-update` endpoint;
-   the request field is `deliveryOptions` (legacy `deliveryOption` is auto-converted).
-4. Automatic retry on 429/5xx is enabled by default (`retry: false` to disable).
-
-See [CHANGELOG.md](CHANGELOG.md) for the full list.
-
-## Tests
-
-```bash
-npm test        # 68 Jest tests
-npm run build   # TypeScript build
+```typescript
+const end = Date.now();
+for await (const pkg of client.streamShipmentPackages({
+    lastModifiedStartDate: end - 60 * 86_400_000,
+    lastModifiedEndDate: end,
+    packageItemStatuses: ['Delivered', 'Shipped'],
+})) {
+    console.log(pkg.shipmentPackageId, pkg.paymentMethod, pkg.channelId);
+}
 ```
 
-## Resources
+The iterator splits explicit ranges within the last three calendar months into 14-day windows. Without dates the service defaults to two weeks. Requests start at least five seconds apart by default. The iterator rejects missing or repeated continuation cursors. For manual paging use `getShipmentPackagesStream` with `hasMore` and `nextCursor`.
 
-- [Trendyol Developer Portal](https://developers.trendyol.com/)
-- [Official Changelog](https://developers.trendyol.com/changelog/changelog)
+- [Digital Goods](examples/digital-goods-teslimat.ts) — `sendDigitalDelivery` can trigger SMS and email. Check `isDigitalGoodsOrder` and provide a contact phone in `trackingInfo` plus a 6–120 character `digitalCode`. The client sends `isPhoneNumber: true` and `params.digitalCode` to `PUT .../alternative-delivery` per the delivery guide. OpenAPI lists `alternative-delivery-digital`. Confirm in stage before live use.
+- [4P labels](examples/yurtdisi-araciligi-is4p.ts) — use `getCommonLabelsWithProductLabels` for product and cargo labels. `getInternationalCommonLabel` fetches international cargo labels. `updateBoxInfo` requires width, length and height in centimetres for CEE stores.
+- [Video uploads](examples/video-yukleme.ts) use a URL. Check `getProductVideos` for `isApproved` before expecting a video to be visible.
 
-## Author
+## Finance, files and international stores
 
-**Hamza CIFTCI** — hamzaciftci80@gmail.com
+```typescript
+const fees = await client.getOtherFinancials({
+    transactionType: 'DeductionInvoices', transactionSubType: 'PlatformServiceFee',
+    paymentDate: '2026-12-01', size: 500,
+});
+const payments = await client.api.getPaymentOrders({ page: 0, size: 10 });
+const roClient = new TrendyolClient({
+    ...config, storeFrontCode: 'RO', acceptLanguage: 'ro', listingLimit: 100000,
+});
+const brands = await roClient.api.internationalGetBrands({ page: 0, size: 100 });
+console.log(calculateSgrPrice(5));
 
-## License
+const autoft = new TrendyolClient({
+    ...config, autoftClientIp: process.env.TRENDYOL_AUTOFT_CLIENT_IP,
+});
+const origins = await autoft.api.autoftGetOrigins();
+if (origins.success) console.log(origins.data?.items?.length);
+```
 
-MIT License — [LICENSE](LICENSE)
+- `getSettlements` and `getOtherFinancials` require `transactionType` or `transactionTypes`. Filter precedence is `paymentOrderId`, then `paymentDate`, then `startDate` and `endDate` up to 15 days apart. Use `yyyy-MM-dd` for `paymentDate`. Numeric values use `Europe/Istanbul`. Page sizes are 500 or 1,000.
+- Use a separate client for each storefront. Romanian categories in `SGR_CATEGORY_IDS` require `sgrPrice` at 0.50 RON per unit in the pack.
+- `getOrigins()` and all 13 `client.api.autoft…` operations require `autoftClientIp`. Set `TRENDYOL_AUTOFT_CLIENT_IP` to your server's outbound IPv4 address. The SDK sets `x-clientip`, sends the integrator name or `SelfIntegration` as `x-agentname`, and generates a UUID for `x-correlationid` per call. Read the optional paging key from `response.pagingKey`.
+- For `client.api` calls, pass path and query parameters directly and payloads under `body`. `RequestOf` and `ResponseOf` expose method types. Uploads take `UploadFile` with `filename`, `contentType` and `data: Uint8Array`. The SDK builds multipart bodies for `client.api.uploadInvoiceFile`, `client.api.createBrand`, `client.api.createClaimIssue` and `client.sendWarrantyDocument`.
+
+## Stage access and development
+
+`client.api.createTestOrder`, `client.api.updateTestOrderStatus` and `client.createStageQuestion` require `sandbox`. Stage IP management uses a separate **production** client. `getStageIpWhitelist()`, `addStageIp(ip)` and `removeStageIp(ip)` manage up to seven IPv4 records, with seven additions per day. `expiresAt` uses UTC.
+
+After cloning the repository, install development dependencies with `npm ci`. `npm run check` builds the SDK, checks types and runs Jest locally. `npm run test:legacy` may connect to the real API. The [generator](scripts/generate-api.py) produces `src/generated.ts`. To compare it with the current public reference, use `python scripts/generate-api.py --live --check` with Python 3.10+.
+
+[Trendyol Developer Portal](https://developers.trendyol.com/) · [Official changelog](https://developers.trendyol.com/changelog/changelog) · [MIT](LICENSE)
