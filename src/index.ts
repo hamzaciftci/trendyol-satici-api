@@ -14,11 +14,11 @@
  *     supplierId: 'TEDARIKCI_ID',
  *     apiKey: 'API_ANAHTARI',
  *     apiSecret: 'API_GIZLI_ANAHTARI',
- *     environment: 'production'
+ *     environment: 'sandbox'
  * });
  *
  * // Ürünleri çek
- * const urunler = await client.getProducts({ size: 10 });
+ * const urunler = await client.getApprovedProductsV2({ size: 10 });
  *
  * // Siparişleri çek
  * const siparisler = await client.getRecentOrders(7);
@@ -36,3 +36,7 @@ export { HttpClient, normalizeTrendyolError } from './http';
 export type { HttpMethod, HttpRequestOptions, HttpClientOptions } from './http';
 export { RateLimiter, TRENDYOL_RATE_LIMITS, sleep } from './rate-limit';
 export { SDK_VERSION, SDK_USER_AGENT } from './version';
+export type { MarketplaceApi, OperationName, RequestOf, ResponseOf } from './api';
+export { operations } from './generated';
+export type { Contracts, UploadFile } from './generated';
+export { PRODUCT_ORIGINS, normalizeProductOrigin, SGR_CATEGORY_IDS, calculateSgrPrice } from './products';

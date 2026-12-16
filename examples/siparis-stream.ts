@@ -1,9 +1,9 @@
 /**
- * Siparis Paketleri Stream Ornegi (02.06.2026)
+ * Sipariş Paketleri V2 ve stream örneği
  *
- * getShipmentPackage servisi 8 Haziran 2026'dan itibaren maksimum 10.000 kayda
- * erisim saglar ve 30 gunluk gecmisle sinirlidir. Buyuk veri taramalari ve
- * son 3 aylik veri icin cursor tabanli stream servisi kullanilir.
+ * getShipmentPackages V2 ile en fazla 10.000 paket ve 30 günlük geçmişe
+ * erişilebilir. Stream son üç ayı kapsar. İki serviste de her sorgu
+ * penceresi en fazla 14 gün olabilir.
  *
  * NOT: Stream yanitinda totalElements / totalPages / page alanlari DONMEZ;
  * sayfalama hasMore + nextCursor ile yapilir.
@@ -12,25 +12,29 @@
  *   npx ts-node examples/siparis-stream.ts
  */
 
-import { TrendyolClient } from '../src';
+import { sleep, TrendyolClient } from '../src';
 
 const client = new TrendyolClient({
     supplierId: process.env.TRENDYOL_SUPPLIER_ID ?? 'SUPPLIER_ID',
     apiKey: process.env.TRENDYOL_API_KEY ?? 'API_KEY',
     apiSecret: process.env.TRENDYOL_API_SECRET ?? 'API_SECRET',
-    environment: 'production',
+    environment: 'sandbox',
 });
 
 async function main() {
-    // --- Yontem 1: Async iterator (onerilen) ---
+    const page = await client.getShipmentPackages({ size: 50, status: 'Delivered' });
+    if (!page.success || !page.data) throw new Error(page.error ?? 'Paketler alınamadı');
+    console.log('V2 ile eşleşen paket sayısı:', page.data.totalElements);
+
+    // --- Yöntem 1: 30 gün için 14 günlük aralıkları ve cursor geçişlerini SDK yönetir. ---
     console.log('Teslim edilen paketler taraniyor (async iterator)...');
     let count = 0;
+    const now = Date.now();
     for await (const pkg of client.streamShipmentPackages({
         size: 200,
         packageItemStatuses: 'Delivered',
-        // Son 3 aya kadar veri cekilebilir:
-        lastModifiedStartDate: Date.now() - 90 * 24 * 60 * 60 * 1000,
-        lastModifiedEndDate: Date.now(),
+        lastModifiedStartDate: now - 30 * 24 * 60 * 60 * 1000,
+        lastModifiedEndDate: now,
     })) {
         count++;
         if (count <= 5) {
@@ -39,10 +43,11 @@ async function main() {
     }
     console.log(`Toplam ${count} paket tarandi.`);
 
-    // --- Yontem 2: Manuel cursor yonetimi ---
+    // --- Yöntem 2: Son iki hafta için filtreleri değiştirmeden iki sayfa çek. ---
     console.log('\nManuel cursor ile ilk 2 sayfa:');
     let cursor: string | undefined;
     for (let page = 0; page < 2; page++) {
+        await sleep(5000);
         const res = await client.getShipmentPackagesStream({ size: 50, nextCursor: cursor });
         if (!res.success || !res.data) {
             console.error('Hata:', res.error);
@@ -50,6 +55,7 @@ async function main() {
         }
         console.log(`  Sayfa ${page + 1}: ${res.data.content.length} paket, hasMore=${res.data.hasMore}`);
         if (!res.data.hasMore) break;
+        if (!res.data.nextCursor || cursor === res.data.nextCursor) throw new Error('Geçersiz nextCursor');
         cursor = res.data.nextCursor;
     }
 }

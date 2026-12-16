@@ -54,7 +54,7 @@ async function main() {
             if (values.success && values.data) {
                 console.log(`  Degerler (ilk 5 / ${values.data.totalElements}):`);
                 values.data.content.forEach(v => {
-                    console.log(`    - ${v.attributeValue} (ID: ${v.attributeValueId})`);
+                    console.log(`    - ${v.attributeValue ?? v.attributeValueName} (ID: ${v.attributeValueId})`);
                 });
             }
         } else {
@@ -74,7 +74,7 @@ async function main() {
     if (search.success && search.data) {
         console.log(`"Kirmizi" araması: ${search.data.totalElements} sonuc`);
         search.data.content.forEach(v => {
-            console.log(`  ${v.attributeValue} (ID: ${v.attributeValueId})`);
+            console.log(`  ${v.attributeValue ?? v.attributeValueName} (ID: ${v.attributeValueId})`);
         });
     }
 }

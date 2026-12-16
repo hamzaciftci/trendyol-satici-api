@@ -17,6 +17,13 @@ export interface TrendyolConfig {
     apiKey: string;
     apiSecret: string;
     environment?: 'production' | 'sandbox';
+    /** 1–30 alfanümerik karakter. Varsayılan SelfIntegration. */
+    integratorName?: string;
+    /** AutoFT işlemlerinde isteği gönderen sunucunun dış IPv4 adresi. */
+    autoftClientIp?: string;
+    storeFrontCode?: string;
+    acceptLanguage?: string;
+    listingLimit?: 50000 | 75000 | 100000 | 150000 | 350000 | 500000 | 'unlimited';
 
     /** İstek timeout süresi (ms). Varsayılan: 30.000 */
     timeout?: number;
@@ -29,9 +36,8 @@ export interface TrendyolConfig {
 
     /**
      * İstemci tarafı rate limiter (opsiyonel).
-     * `true` verilirse soru çekme (1000 istek/dk) ve soru cevaplama (500 istek/dk)
-     * servislerinde Trendyol resmi limitlerine göre otomatik bekleme uygulanır.
-     * @see https://developers.trendyol.com/docs/1-servis-limitleri (17.03.2026 changelog)
+     * Ürün grupları, sipariş, iade ve diğer servislere istemci başına uygulanır.
+     * @see https://developers.trendyol.com/docs/1-servis-limitleri
      */
     rateLimiting?: boolean;
 }
@@ -40,6 +46,8 @@ export interface TrendyolConfig {
  * Retry (yeniden deneme) ayarları
  */
 export interface RetryOptions {
+    /** Yazma çağrılarında tekrar işlemi varsayılan olarak kapalıdır. */
+    retryWrites?: boolean;
     /** Maksimum yeniden deneme sayısı (ilk istek hariç). Varsayılan: 2 */
     maxRetries?: number;
     /** İlk denemeden sonraki bekleme (ms). Varsayılan: 500 */
@@ -55,6 +63,8 @@ export interface RetryOptions {
 // ============================================
 
 export interface ApiResponse<T> {
+    /** AutoFT x-paging-key yanıt başlığı. */
+    pagingKey?: string;
     success: boolean;
     statusCode: number;
     data?: T;
@@ -99,10 +109,7 @@ export interface TrendyolProduct {
     barcode?: string;
     stockCode?: string;
     productMainId?: string;
-    /**
-     * Ürün menşei (YENİ - 13.05.2026; v1 createProducts/updateProduct/filterProducts
-     * servislerinde de desteklenir, 30 Haziran 2026 itibarıyla zorunludur)
-     */
+    channels?: ProductChannel[];
     origin?: string;
     salePrice?: number;
     listPrice?: number;
@@ -148,7 +155,7 @@ export interface ProductFilters {
 
 // ============================================
 // ORDER TYPES
-// Güncelleme: 2 Şubat 2026 API değişiklikleri uygulandı
+// GET /integration/order/sellers/{sellerId}/v2/orders ve /orders/stream
 // ============================================
 
 /**
@@ -161,12 +168,20 @@ export interface TrendyolOrder {
     orderNumber?: string;
 
     /** Teslimat numarası (YENİ - 25.02.2026) */
-    shipmentNumber?: string;
+    shipmentNumber?: string | number;
+    /** 1 = CORE, 25 = LUXE */
+    channelId?: number;
+    /** Faturada gösterilmesi gereken ödeme yöntemi. */
+    paymentMethod?: string;
+    orderCountryCode?: string;
+    supplierId?: number;
+    taxNumber?: string | null;
+    identityNumber?: string | null;
 
     /** Satıcı ID */
     sellerId?: number;
 
-    customerId?: string;
+    customerId?: string | number;
     customerFirstName?: string;
     customerLastName?: string;
     customerEmail?: string;
@@ -197,7 +212,11 @@ export interface TrendyolOrder {
     '3pByTrendyol'?: boolean;
 
     /** Fatura durumu */
-    invoiceStatus?: string;
+    invoiceStatus?: 'NotInvoiced' | 'Received' | 'Rejected' | 'Invoiced' | (string & {});
+    invoiceNumber?: string;
+    invoiceLink?: string;
+    /** Yalnızca is4P=true ve invoiceStatus=Rejected paketlerinde. */
+    invoiceRejectedReasonKeys?: string[];
 
     /** ETGB numarası (mikro ihracat) */
     etgbNo?: string;
@@ -209,7 +228,7 @@ export interface TrendyolOrder {
     createdBy?: string;
 
     /** Bölünen paketlerde kaynak paket ID'leri */
-    originPackageIds?: number[];
+    originPackageIds?: number[] | null;
     
     /** Paket brüt tutarı */
     packageGrossAmount?: number;
@@ -231,11 +250,42 @@ export interface TrendyolOrder {
     
     /** Paket toplam fiyatı */
     packageTotalPrice?: number;
+    /** Romanya mikro ihracat harici siparişlerin çevre katkı payı. */
+    totalSgrFee?: number;
     
     currencyCode?: string;
     deliveryType?: string;
-    cargoTrackingNumber?: string;
+    cargoTrackingNumber?: string | number;
+    cargoTrackingLink?: string;
+    cargoSenderNumber?: string;
     cargoProviderName?: string;
+    sellerDeliveryMethod?: string | null;
+    sellerOtpCode?: string | null;
+    sellerOtp?: string | null;
+    whoPays?: number;
+    timeSlotId?: number;
+    estimatedDeliveryStartDate?: number;
+    estimatedDeliveryEndDate?: number;
+    deliveryAddressType?: 'Shipment' | 'CollectionPoint';
+    agreedDeliveryDate?: number;
+    fastDelivery?: boolean;
+    fastDeliveryType?: string;
+    originShipmentDate?: number;
+    isPacked?: boolean;
+    packedDate?: number | null;
+    lastModifiedDate?: number;
+    deliveredByService?: boolean;
+    warehouseId?: number;
+    giftBoxRequested?: boolean;
+    containsDangerousProduct?: boolean;
+    cargoDeci?: number;
+    boxQuantity?: number;
+    deci?: number;
+    width?: string | number | null;
+    length?: string | number | null;
+    height?: string | number | null;
+    isCod?: boolean;
+    hsCode?: string;
     
     /** İptal eden */
     cancelledBy?: string;
@@ -265,12 +315,21 @@ export interface TrendyolOrderLine {
     productId?: string;
     productName?: string;
     quantity?: number;
+    salesCampaignId?: number;
+    currencyCode?: string;
+    productCategoryId?: number;
+    fastDeliveryOptions?: unknown[];
+    defectiveClaimListingInsight?: string;
+    laborCostPerItem?: number;
+    /** Her adet için ayrı indirim detayı. */
+    discountDetails?: DiscountDetails[];
     
     /** Satır brüt tutarı */
     lineGrossAmount?: number;
 
     /** Satır birim fiyatı */
     lineUnitPrice?: number;
+    lineSgrFee?: number;
 
     /** Satır satıcı indirimi */
     lineSellerDiscount?: number;
@@ -290,7 +349,7 @@ export interface TrendyolOrderLine {
     stockCode?: string;
 
     /** İçerik ID */
-    contentId?: string;
+    contentId?: string | number;
     
     /** KDV oranı */
     vatRate?: number;
@@ -334,6 +393,7 @@ export interface TrendyolOrderLine {
  * İndirim Detayları
  */
 export interface DiscountDetails {
+    lineItemId?: string | number;
     lineItemPrice?: number;
     lineItemDiscount?: number;
     lineItemSellerDiscount?: number;
@@ -354,6 +414,17 @@ export interface DiscountDisplay {
 
 export interface ShipmentAddress {
     id?: number;
+    company?: string;
+    cityCode?: number;
+    districtId?: number;
+    countyId?: number;
+    countyName?: string;
+    shortAddress?: string;
+    stateName?: string;
+    addressLines?: { addressLine1?: string; addressLine2?: string };
+    neighborhoodId?: number;
+    neighborhood?: string;
+    phone?: string | null;
     firstName?: string;
     lastName?: string;
     address1?: string;
@@ -366,19 +437,11 @@ export interface ShipmentAddress {
     fullName?: string;
 }
 
-export interface InvoiceAddress {
-    id?: number;
-    firstName?: string;
-    lastName?: string;
-    company?: string;
-    address1?: string;
-    address2?: string;
-    city?: string;
-    district?: string;
-    postalCode?: string;
-    countryCode?: string;
-    fullAddress?: string;
-    fullName?: string;
+export interface InvoiceAddress extends ShipmentAddress {
+    eInvoiceAvailable?: boolean;
+    latitude?: string;
+    longitude?: string;
+    sector?: string;
     taxNumber?: string;
     taxOffice?: string;
 }
@@ -386,6 +449,15 @@ export interface InvoiceAddress {
 export interface PackageHistory {
     createdDate?: number;
     status?: string;
+}
+
+/** TR ve GULF desi/koli bildirimi. CEE'de üç ölçü de santimetre cinsinden zorunludur. */
+export interface BoxInfoRequest {
+    boxQuantity: number;
+    deci: number;
+    width?: number;
+    length?: number;
+    height?: number;
 }
 
 export interface OrderFilters {
@@ -397,7 +469,10 @@ export interface OrderFilters {
      */
     startDate?: string | number;
     endDate?: string | number;
-    status?: string;
+    status?: string | PackageItemStatus[];
+    barcode?: string;
+    storeFrontCode?: string;
+    supplierId?: number;
     orderByField?: string;
     orderByDirection?: 'ASC' | 'DESC';
     orderNumber?: string;
@@ -412,6 +487,9 @@ export interface OrderFilters {
 export interface TrendyolBrand {
     id: number;
     name: string;
+    /** Luxe kanalına uygunluk. */
+    luxe?: boolean;
+    LUXE?: boolean;
 }
 
 export interface BrandFilters {
@@ -449,8 +527,8 @@ export interface CategoryAttributeValue {
 // ============================================
 
 export interface TrendyolQuestion {
-    id: string;
-    customerId?: string;
+    id: string | number;
+    customerId?: string | number;
     customerName?: string;
     text?: string;
     questionText?: string;
@@ -467,6 +545,7 @@ export interface TrendyolQuestion {
 
 export type QuestionStatus = 
     | 'WAITING_FOR_ANSWER' 
+    | 'UNANSWERED'
     | 'WAITING_FOR_APPROVE' 
     | 'ANSWERED' 
     | 'REPORTED' 
@@ -485,7 +564,7 @@ export interface QuestionFilters {
 }
 
 export interface QuestionAnswer {
-    questionId: string;
+    questionId: string | number;
     text: string;
 }
 
@@ -502,6 +581,9 @@ export interface TrendyolWebhook {
     apiKey?: string;
     subscribedStatuses?: WebhookEventType[];
     isActive?: boolean;
+    status?: 'ACTIVE' | 'PASSIVE';
+    countryCodes?: string[];
+    storeFrontCode?: string;
     supplierId?: string;
     createdDate?: number;
     lastModifiedDate?: number;
@@ -561,7 +643,21 @@ export interface UpdateStatusRequest {
  */
 export interface TrendyolClaim {
     /** Claim ID */
-    claimId?: number;
+    id?: string;
+    claimId?: string | number;
+    channelId?: number;
+    dontShipBack?: boolean;
+    sellerDeliveryMethod?: 'LOCKER' | 'WAREHOUSE' | null;
+    sellerOtpCode?: string | null;
+    sellerOtp?: string | null;
+    sellerCollectionPointDetails?: { collectionPointId?: string | number } | null;
+    rejectedPackageInfo?: {
+        packageId?: number;
+        sellerDeliveryMethod?: string | null;
+        sellerOtp?: string | null;
+        sellerOtpCode?: string | null;
+        cargoTrackingLink?: string;
+    } | null;
     
     orderNumber?: string;
     orderDate?: number;
@@ -652,7 +748,8 @@ export interface ClaimFilters {
     endDate?: string | number;
     claimStatus?: string;
     orderNumber?: string;
-    claimIds?: string;
+    claimIds?: string | string[];
+    claimItemStatus?: string;
     orderByField?: string;
     orderByDirection?: 'ASC' | 'DESC';
 }
@@ -676,6 +773,9 @@ export interface ClaimIssueReason {
  * Settlements İşlem Türleri
  */
 export type SettlementTransactionType =
+    | 'ManualRefund' | 'ManualRefundCancel' | 'TyDiscount' | 'TyDiscountCancel'
+    | 'TyCoupon' | 'TyCouponCancel' | 'SellerRevenuePositiveCancel' | 'SellerRevenueNegativeCancel'
+    | 'DeliveryFee' | 'DeliveryFeeCancel' | 'PayByLink'
     | 'Sale'
     | 'Return'
     | 'Discount'
@@ -736,17 +836,16 @@ export interface SettlementsFilters {
      */
     transactionTypes?: SettlementTransactionType[];
 
-    /** Başlangıç tarihi (timestamp - milisaniye) - Zorunlu */
-    startDate: number;
-
-    /** Bitiş tarihi (timestamp - milisaniye) - Zorunlu, max 15 gün aralık */
-    endDate: number;
+    /** Ödeme tarihi veya ödeme emri olmadan iki tarih gereklidir. En fazla 15 gün. */
+    startDate?: number;
+    endDate?: number;
+    paymentOrderId?: number;
 
     /**
      * Ödemeye girebileceği en erken tarih (YENİ - 29 Ocak 2026)
      * Muhasebe kayıtlarını bu filtre ile sorgulayabilirsiniz.
      */
-    paymentDate?: number;
+    paymentDate?: string | number;
 
     /** Sayfa numarası */
     page?: number;
@@ -767,16 +866,15 @@ export interface OtherFinancialsFilters {
      */
     transactionTypes?: OtherFinancialsTransactionType[];
 
-    /** Başlangıç tarihi (timestamp - milisaniye) - Zorunlu */
-    startDate: number;
-
-    /** Bitiş tarihi (timestamp - milisaniye) - Zorunlu, max 15 gün aralık */
-    endDate: number;
+    /** Ödeme tarihi veya ödeme emri olmadan iki tarih gereklidir. En fazla 15 gün. */
+    startDate?: number;
+    endDate?: number;
+    paymentOrderId?: number;
 
     /**
      * Ödemeye girebileceği en erken tarih (YENİ - 29 Ocak 2026)
      */
-    paymentDate?: number;
+    paymentDate?: string | number;
 
     /**
      * İşlem alt türü filtresi (YENİ - 18.03.2026)
@@ -890,7 +988,7 @@ export interface SendDigitalDeliveryRequest {
 
     /**
      * Müşteri iletişim telefon numarası.
-     * Resmi API'de zorunludur (PUT .../alternative-delivery-digital → trackingInfo).
+     * Alternatif teslimat rehberinde trackingInfo alanı zorunludur.
      */
     trackingInfo: string;
 
@@ -921,7 +1019,7 @@ export interface SendDigitalDeliveryResponse {
 // ============================================
 // PRODUCT V2 TYPES (Content-Based Model)
 // 10 Şubat 2026 - Barkod bazlı yapıdan content bazlı yapıya geçiş
-// Eski v1 servisleri 10 Ağustos 2026'da kapanacak
+// Eski v1 servisleri 15 Ekim 2026 itibarıyla kullanım dışı
 // @see https://developers.trendyol.com
 // ============================================
 
@@ -931,8 +1029,63 @@ export interface SendDigitalDeliveryResponse {
 export interface DeliveryOptionV2 {
     /** Teslimat süresi (gün) */
     deliveryDuration: number;
-    /** Hızlı teslimat tipi */
+    /** @deprecated 17.08.2026 sonrası bugün kargoda için deliveryDuration=0, yarın için 1 kullanın. */
     fastDeliveryType?: 'SAME_DAY_SHIPPING' | 'FAST_DELIVERY';
+}
+
+export type ProductChannel = 'CORE' | 'LUXE';
+
+export type InventoryAndPriceFilters = Pick<ApprovedProductFiltersV2,
+    'barcode' | 'barcodes' | 'contentId' | 'stockCode' | 'productMainId' |
+    'status' | 'page' | 'size' | 'orderByDirection' | 'nextPageToken'>;
+
+export interface InventoryAndPriceContent {
+    contentId: number;
+    productMainId: string;
+    variants: Array<{
+        variantId: number;
+        barcode: string;
+        salePrice: number;
+        listPrice: number;
+        quantity: number;
+        stockCode: string;
+        stockLastModifiedDate: number | null;
+    }>;
+}
+
+/** Yalnız değişen alanları gönderin. Aynı isteği 15 dakika içinde tekrarlamayın. */
+export interface PriceAndInventoryItem {
+    barcode: string;
+    quantity?: number;
+    listPrice?: number;
+    salePrice?: number;
+}
+
+export interface PriceAndInventoryRequest {
+    items: PriceAndInventoryItem[];
+}
+
+export interface BatchRequestResult {
+    batchRequestId: string;
+    /** Stok/fiyat güncellemesinde dönmez. Her bir items[].status değerini kontrol edin. */
+    status?: 'IN_PROGRESS' | 'COMPLETED';
+    items: Array<{
+        requestItem?: Record<string, unknown>;
+        status: 'IN_PROGRESS' | 'SUCCESS' | 'FAILED';
+        failureReasons?: string[];
+    }>;
+    batchRequestType?: string;
+    sourceType?: string;
+    creationDate?: number;
+    lastModification?: number;
+    itemCount?: number;
+    failedItemCount?: number;
+}
+
+export interface WarrantyDocumentRequest {
+    shipmentPackageId: string | number;
+    lineId: string | number;
+    file: import('./generated').UploadFile;
 }
 
 /**
@@ -947,6 +1100,10 @@ export interface ProductAttributeV2Request {
     attributeValueIds?: number[];
     /** Serbest metin özellik değeri (allowCustom=true ise kullanılır) */
     customAttributeValue?: string;
+    /** Tekli seçim (rehber örneği). */
+    attributeValueId?: number;
+    /** Serbest metin (OpenAPI). */
+    attributeValue?: string;
 }
 
 /**
@@ -968,32 +1125,20 @@ export interface CreateProductV2Item {
     categoryId: number;
     /** Stok adedi - Zorunlu */
     quantity: number;
-    /** Stok kodu (satıcı iç kodu, max 100 karakter) - Zorunlu */
-    stockCode: string;
-    /** Desi ağırlığı - Zorunlu */
-    dimensionalWeight: number;
+    /** Stok kodu (satıcı iç kodu, max 100 karakter) */
+    stockCode?: string;
+    /** Desi ağırlığı */
+    dimensionalWeight?: number;
     /** Liste fiyatı (salePrice'dan düşük olamaz) - Zorunlu */
     listPrice: number;
     /** Satış fiyatı - Zorunlu */
     salePrice: number;
     /** KDV oranı (0, 1, 10 veya 20) - Zorunlu */
     vatRate: 0 | 1 | 10 | 20;
-    /**
-     * Ürün menşei (ZORUNLU - 30 Haziran 2026 itibarıyla)
-     *
-     * 13.05.2026 changelog: Menşei bilgisi attribute bazlı yapıdan bağımsız
-     * "origin" alanına taşındı. 30.06.2026'dan itibaren zorunludur.
-     * Geçerli değerler menşei lookup servisinden alınır:
-     * {@link TrendyolClient.getOrigins}
-     *
-     * ⚠️ attributes[] içinden menşei gönderimi deprecated'dır ve
-     * kademeli olarak destekten kalkacaktır.
-     *
-     * @see https://developers.trendyol.com/docs/ürün-menşei-değerleri
-     */
+    /** TR için 16 Aralık 2026 itibarıyla iki harfli menşei kodu. */
     origin: ProductOrigin;
     /** Lot/parti numarası (max 100 karakter) */
-    lotNumber?: string;
+    lotNumber?: string | null;
     /** Gönderim adresi ID'si (getSuppliersAddresses servisinden alınır) */
     shipmentAddressId?: number;
     /** İade adresi ID'si (getSuppliersAddresses servisinden alınır) */
@@ -1004,6 +1149,9 @@ export interface CreateProductV2Item {
     images: ProductImage[];
     /** Ürün özellikleri (kategori özellik servisinden alınır) - Zorunlu */
     attributes: ProductAttributeV2Request[];
+    cargoProviders?: string[];
+    /** Romanya depozito bedeli (RON). */
+    sgrPrice?: number;
 }
 
 /**
@@ -1053,6 +1201,8 @@ export interface ProductBasicInfoV2 {
 export interface UnapprovedProductFiltersV2 {
     /** Barkod filtresi */
     barcode?: string;
+    /** En fazla 50 barkod. */
+    barcodes?: string[];
     /** Başlangıç tarihi (timestamp ms) */
     startDate?: number;
     /** Bitiş tarihi (timestamp ms) */
@@ -1152,9 +1302,13 @@ export interface UnapprovedProductV2 {
     /** Red nedeni detayları */
     rejectReasonDetails?: RejectReasonDetail[];
     /** Konum bazlı teslimat */
-    locationBasedDelivery?: string;
+    locationBasedDelivery?: string | null;
     /** Lot numarası */
     lotNumber?: string;
+    status?: 'rejected' | 'pendingApproval';
+    docNeeded?: boolean;
+    cargoProviders?: string[];
+    sgrPrice?: number;
 }
 
 /**
@@ -1182,6 +1336,8 @@ export interface PaginatedResponseV2<T> {
 export interface ApprovedProductFiltersV2 {
     /** Barkod filtresi */
     barcode?: string;
+    /** En fazla 50 barkod. */
+    barcodes?: string[];
     /** Başlangıç tarihi (timestamp ms) */
     startDate?: number;
     /** Bitiş tarihi (timestamp ms) */
@@ -1203,7 +1359,8 @@ export interface ApprovedProductFiltersV2 {
     /** Menşei filtresi (YENİ - 13.05.2026) */
     origin?: string;
     /** Content ID filtresi */
-    contentId?: string;
+    contentId?: string | number;
+    orderByDirection?: 'asc' | 'desc' | 'ASC' | 'DESC';
     /** Durum filtresi */
     status?: 'archived' | 'blacklisted' | 'locked' | 'onSale' | 'notOnSale';
     /** Sayfalama token'ı (10.000+ kayıt için) */
@@ -1237,7 +1394,8 @@ export interface VariantDeliveryOptions {
  */
 export interface VariantStock {
     /** Son değişiklik tarihi */
-    lastModifiedDate?: number;
+    lastModifiedDate?: number | null;
+    quantity?: number;
 }
 
 /**
@@ -1248,6 +1406,7 @@ export interface VariantPrice {
     salePrice: number;
     /** Liste fiyatı */
     listPrice: number;
+    priceSeenByCustomer?: number;
 }
 
 /**
@@ -1299,19 +1458,24 @@ export interface ApprovedProductVariantV2 {
     /** Kilitli mi */
     locked?: boolean;
     /** Kilit nedeni */
-    lockReason?: string;
+    lockReason?: string | null;
     /** Kilit tarihi */
-    lockDate?: number;
+    lockDate?: number | null;
     /** Arşivlenmiş mi */
     archived?: boolean;
     /** Arşiv tarihi */
-    archivedDate?: number;
+    archivedDate?: number | null;
     /** Belge gerekli mi */
     docNeeded?: boolean;
     /** İhlal var mı */
     hasViolation?: boolean;
     /** Kara listede mi */
     blacklisted?: boolean;
+    deliveryOption?: VariantDeliveryOptions;
+    commission?: number;
+    channels?: ProductChannel[];
+    cargoProviders?: string[];
+    sgrPrice?: number;
 }
 
 /**
@@ -1324,7 +1488,8 @@ export interface ContentAttributeV2 {
     /** Özellik adı */
     attributeName: string;
     /** Özellik değeri (metin) */
-    attributeValue: string;
+    attributeValue?: string;
+    attributeValues?: Array<{ attributeValueId?: number; attributeValue?: string }>;
     /** Özellik değer ID (predefined değerlerde dolu gelir) */
     attributeValueId?: number;
 }
@@ -1366,46 +1531,52 @@ export interface ApprovedProductV2 {
 
 /**
  * v2 Onaysız Ürün Güncelleme - Tek Ürün
+ * Rehber, oluşturmada zorunlu olan alanların iletilmesini ister.
+ * Güncellemede bir alana null göndermek o alanın değerini siler.
  * @see POST /integration/product/sellers/{sellerId}/products/unapproved-bulk-update
  */
 export interface UpdateUnapprovedProductV2Item {
     /** Barkod (zorunlu - güncelleme hedefini belirler) */
     barcode: string;
     /** Ürün başlığı */
-    title?: string;
+    title?: string | null;
     /** Açıklama */
-    description?: string;
+    description?: string | null;
     /** Ürün ana ID */
-    productMainId?: string;
+    productMainId?: string | null;
     /** Marka ID */
-    brandId?: number;
+    brandId?: number | null;
     /** Kategori ID */
-    categoryId?: number;
+    categoryId?: number | null;
     /** Stok kodu */
-    stockCode?: string;
-    /**
-     * Ürün menşei (30 Haziran 2026 itibarıyla ürün kaydında zorunlu alan)
-     * Geçerli değerler: {@link TrendyolClient.getOrigins}
-     */
-    origin?: ProductOrigin;
+    stockCode?: string | null;
+    /** TR için 16 Aralık 2026 itibarıyla zorunlu. */
+    origin: ProductOrigin;
     /** Desi ağırlığı */
-    dimensionalWeight?: number;
+    dimensionalWeight?: number | null;
     /** KDV oranı */
-    vatRate?: number;
+    vatRate?: number | null;
     /** Teslimat seçeneği */
-    deliveryOption?: DeliveryOptionV2;
+    deliveryOption?: DeliveryOptionV2 | null;
     /** Konum bazlı teslimat */
     locationBasedDelivery?: 'ENABLED' | 'DISABLED' | null;
     /** Lot numarası */
-    lotNumber?: string;
+    lotNumber?: string | null;
     /** Gönderim adresi ID */
-    shipmentAddressId?: number;
+    shipmentAddressId?: number | null;
     /** İade adresi ID */
-    returningAddressId?: number;
+    returningAddressId?: number | null;
     /** Görseller */
-    images?: ProductImage[];
+    images?: ProductImage[] | null;
     /** Özellikler */
-    attributes?: ProductAttributeV2Request[];
+    attributes?: ProductAttributeV2Request[] | null;
+    cargoProviders?: string[];
+    /** Romanya depozito bedeli (RON). */
+    sgrPrice?: number;
+    /** Yaratma alanları, stok ve fiyat değişikliği için updatePriceAndInventory kullanın. */
+    quantity?: number;
+    salePrice?: number;
+    listPrice?: number;
 }
 
 /**
@@ -1418,6 +1589,7 @@ export interface UpdateUnapprovedProductV2Request {
 
 /**
  * v2 Onaylı Ürün Content Güncelleme - Tek Ürün
+ * İletilmeyen alanlar korunur. null, alanın mevcut değerini siler.
  * @see POST /integration/product/sellers/{sellerId}/products/content-bulk-update
  * NOT: barcode, productMainId, brandId, categoryId ve slicer/varianter özellikler güncellenemez
  */
@@ -1425,13 +1597,13 @@ export interface UpdateApprovedContentV2Item {
     /** Content ID (zorunlu - content-based model'in temel birimi) */
     contentId: number;
     /** Ürün başlığı */
-    title?: string;
+    title?: string | null;
     /** Açıklama */
-    description?: string;
+    description?: string | null;
     /** Görseller */
-    images?: ProductImage[];
+    images?: ProductImage[] | null;
     /** Özellikler (güncelleme yapılırsa TÜM özellik/değer çiftleri gönderilmeli) */
-    attributes?: ProductAttributeV2Request[];
+    attributes?: ProductAttributeV2Request[] | null;
 }
 
 /**
@@ -1444,30 +1616,33 @@ export interface UpdateApprovedContentV2Request {
 
 /**
  * v2 Onaylı Ürün Varyant Güncelleme - Tek Varyant
+ * İletilmeyen alanlar korunur. null, alanın mevcut değerini siler.
  * @see POST /integration/product/sellers/{sellerId}/products/variant-bulk-update
  */
 export interface UpdateApprovedVariantV2Item {
     /** Barkod (zorunlu - varyantı belirler) */
     barcode: string;
     /** Stok kodu */
-    stockCode?: string;
-    /**
-     * Ürün menşei (30 Haziran 2026 itibarıyla ürün kaydında zorunlu alan)
-     * Geçerli değerler: {@link TrendyolClient.getOrigins}
-     */
-    origin?: ProductOrigin;
+    stockCode?: string | null;
+    /** TR için 16 Aralık 2026 itibarıyla zorunlu. */
+    origin: ProductOrigin;
     /** KDV oranı */
-    vatRate?: number;
+    vatRate?: number | null;
     /** Desi ağırlığı */
-    dimensionalWeight?: number;
+    dimensionalWeight?: number | null;
     /** Lot numarası */
-    lotNumber?: string;
+    lotNumber?: string | null;
     /** Gönderim adresi ID */
-    shipmentAddressId?: number;
+    shipmentAddressId?: number | null;
     /** İade adresi ID */
-    returningAddressId?: number;
+    returningAddressId?: number | null;
     /** Konum bazlı teslimat */
     locationBasedDelivery?: 'ENABLED' | 'DISABLED' | null;
+    /** TR onaylı ürünleri için boş olmayan kanal listesi. */
+    channels?: ProductChannel[];
+    cargoProviders?: string[];
+    /** Romanya depozito bedeli (RON). */
+    sgrPrice?: number;
 }
 
 /**
@@ -1552,7 +1727,8 @@ export interface CategoryAttributeValueV2 {
     /** Özellik değer ID */
     attributeValueId: number;
     /** Özellik değeri */
-    attributeValue: string;
+    attributeValue?: string;
+    attributeValueName?: string;
 }
 
 /**
@@ -1570,40 +1746,11 @@ export interface CategoryAttributeValuesFiltersV2 {
 }
 
 // ============================================
-// ORIGIN (MENŞEİ) TYPES
-// 13.05.2026 - Menşei bilgisi attribute'tan bağımsız "origin" alanına taşındı
-// 30.06.2026 itibarıyla origin alanı ZORUNLU
-// @see https://developers.trendyol.com/docs/ürün-menşei-değerleri
+// Menşei kodları (Türkiye Pazaryeri) ve AutoFT isim listesi
 // ============================================
 
-/**
- * Bilinen menşei değerleri (resmi lookup servisi örneğinden).
- * Tam ve güncel liste için {@link TrendyolClient.getOrigins} servisini kullanın.
- */
-export type KnownOrigin =
-    | 'ABD'
-    | 'Almanya'
-    | 'Avusturya'
-    | 'Belçika'
-    | 'Çin'
-    | 'Fransa'
-    | 'Hindistan'
-    | 'İngiltere'
-    | 'İspanya'
-    | 'İtalya'
-    | 'Türkiye'
-    | 'Vietnam';
-
-/**
- * Ürün menşei değeri.
- * Bilinen değerler için autocomplete sağlar; lookup servisinden gelen
- * diğer değerler de geçerlidir.
- *
- * TODO(resmi doküman belirsizliği): Menşei lookup servisi ülke ADLARI
- * ("Türkiye", "Çin" vb.) dönerken, v2 ürün servislerinin örnek payload'ları
- * "AD" gibi kod biçimi göstermektedir. Entegrasyonunuzda lookup servisinin
- * döndürdüğü değerleri esas alın.
- */
+export type KnownOrigin = keyof typeof import('./products').PRODUCT_ORIGINS;
+/** Ülke adları, önceki sürümlerle uyumluluk için gönderimden önce koda çevrilir. */
 export type ProductOrigin = KnownOrigin | (string & {});
 
 /** Menşei lookup servisi yanıt öğesi */
@@ -1638,7 +1785,13 @@ export type PackageItemStatus =
     | 'UnSupplied'
     | 'AtCollectionPoint'
     | 'UnPacked'
-    | 'Awaiting';
+    | 'Awaiting'
+    | 'Verified';
+
+export interface ShipmentStreamOptions {
+    /** İki istek arasındaki asgari süre (ms). Rehberin önerisi ve varsayılan değer 5000. */
+    minIntervalMs?: number;
+}
 
 /**
  * getShipmentPackagesStream filtre parametreleri
@@ -1747,7 +1900,7 @@ export interface ProductVideo {
     /** Bağlı content ID'leri */
     productContentIds?: string[];
     /** Trendyol tarafından optimize edilmiş video URL'si */
-    optimizedVideoUrl?: string;
+    optimizedVideoUrl?: string | null;
     /**
      * Onay durumu.
      * isApproved=true olana kadar video son kullanıcıya gösterilmez.

@@ -30,9 +30,9 @@ async function main() {
 
     // 2. Ürünleri çek
     console.log('📦 Ürünler çekiliyor...');
-    const products = await client.getProducts({ size: 5 });
+    const products = await client.getApprovedProductsV2({ size: 5 });
     if (products.success) {
-        console.log(`   ${products.data?.length} ürün bulundu`);
+        console.log(`   ${products.data?.content.length} ürün bulundu`);
     }
 
     // 3. Siparişleri çek

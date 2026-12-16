@@ -5,7 +5,7 @@
  * 1. Onaysiz urun guncelleme (tum alanlar)
  * 2. Onayli urun content guncelleme (baslik, aciklama, gorsel, ozellik)
  * 3. Onayli urun varyant guncelleme (stokCode, vatRate, desi vb.)
- * 4. Teslimat bilgisi guncelleme (deliveryOption)
+ * 4. Teslimat bilgisi guncelleme (deliveryOptions)
  *
  * Calistirmak icin:
  *   npx ts-node examples/v2/urun-guncelleme.ts
@@ -17,6 +17,7 @@ const client = new TrendyolClient({
     supplierId: 'SUPPLIER_ID',
     apiKey: 'API_KEY',
     apiSecret: 'API_SECRET',
+    environment: 'sandbox',
 });
 
 async function onaysizUrunGuncelle() {
@@ -25,6 +26,11 @@ async function onaysizUrunGuncelle() {
     const result = await client.updateUnapprovedProductV2({
         items: [{
             barcode: 'ORNEK-001-RED',
+            origin: 'TR',
+            productMainId: 'ORNEK-AYAKKABI-001',
+            brandId: 1791,
+            categoryId: 411,
+            vatRate: 10,
             title: 'Duzeltilmis Baslik - Spor Ayakkabi',
             description: '<p>Guncellenmis aciklama. Red nedenine gore duzeltildi.</p>',
             images: [
@@ -88,12 +94,14 @@ async function onayliVaryantGuncelle() {
         items: [
             {
                 barcode: 'ORNEK-001-RED',
+                origin: 'TR',
                 stockCode: 'YENi-STK-RED-42',
                 vatRate: 20,
                 dimensionalWeight: 2.5,
             },
             {
                 barcode: 'ORNEK-001-BLUE',
+                origin: 'TR',
                 stockCode: 'YENI-STK-BLUE-42',
                 vatRate: 20,
             },
@@ -113,9 +121,8 @@ async function teslimatBilgisiGuncelle() {
     const result = await client.updateDeliveryOptionV2({
         items: [{
             barcode: 'ORNEK-001-RED',
-            deliveryOption: {
-                deliveryDuration: 1,
-                fastDeliveryType: 'SAME_DAY_SHIPPING',
+            deliveryOptions: {
+                deliveryDuration: 0, // Bugün kargoda
             },
         }],
     });

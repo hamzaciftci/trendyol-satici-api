@@ -15,7 +15,7 @@ const client = new TrendyolClient({
     supplierId: process.env.TRENDYOL_SUPPLIER_ID ?? 'SUPPLIER_ID',
     apiKey: process.env.TRENDYOL_API_KEY ?? 'API_KEY',
     apiSecret: process.env.TRENDYOL_API_SECRET ?? 'API_SECRET',
-    environment: 'production',
+    environment: 'sandbox', // Yalnız stage mağazası kimlik bilgileri ile çalıştırın.
 });
 
 async function main() {

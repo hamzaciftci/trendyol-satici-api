@@ -12,13 +12,14 @@ import type {
  * Test sunucusu: TrendyolClient'ın HTTP isteklerini yakalayıp mock yanıt döner.
  */
 let server: http.Server;
-let basePort: number;
+let requestUrl: string;
 let client: TrendyolClient;
 
 function createMockServer(responseMap: Record<string, { status: number; body: any }>): Promise<number> {
     return new Promise((resolve) => {
         server = http.createServer((req, res) => {
             const url = req.url || '';
+            requestUrl = url;
             const key = `${req.method} ${url.split('?')[0]}`;
 
             const mock = responseMap[key] || { status: 404, body: { error: 'Not found' } };
@@ -280,6 +281,7 @@ describe('getApprovedProductsV2', () => {
 
         // size 500 gonderilse bile 100'e sinirlanmali
         const result = await client.getApprovedProductsV2({ size: 500 });
+        expect(new URL(requestUrl, 'http://localhost').searchParams.get('size')).toBe('100');
         expect(result.success).toBe(true);
     });
 });
@@ -306,6 +308,7 @@ describe('updateUnapprovedProductV2', () => {
             items: [{
                 barcode: 'TEST-001',
                 title: 'Guncellenmis Baslik',
+                origin: 'TR',
                 images: [{ url: 'https://example.com/new-img.jpg' }],
             }],
         };
@@ -377,6 +380,7 @@ describe('updateApprovedVariantV2', () => {
             items: [{
                 barcode: 'TEST-001',
                 stockCode: 'YENI-STK-001',
+                origin: 'TR',
                 vatRate: 20,
                 dimensionalWeight: 3,
             }],
@@ -583,7 +587,7 @@ describe('V2 Error Handling', () => {
         const port = await createMockServer({
             'POST /integration/product/sellers/100/v2/products': {
                 status: 400,
-                body: { error: 'Bad Request', message: 'listPrice cannot be less than salePrice' },
+                body: { error: 'Bad Request', message: 'Category does not exist' },
             },
         });
 
@@ -604,7 +608,7 @@ describe('V2 Error Handling', () => {
                 stockCode: 'X',
                 origin: 'Türkiye',
                 dimensionalWeight: 1,
-                listPrice: 5,
+                listPrice: 15,
                 salePrice: 10,
                 vatRate: 10,
                 images: [{ url: 'https://example.com/x.jpg' }],

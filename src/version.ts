@@ -9,7 +9,7 @@
  */
 
 /** package.json okunamazsa kullanılacak fallback sürüm */
-const FALLBACK_VERSION = '3.0.0';
+const FALLBACK_VERSION = '4.0.0';
 
 function readPackageVersion(): string {
     try {
@@ -29,5 +29,5 @@ function readPackageVersion(): string {
 /** SDK sürümü (package.json ile senkron) */
 export const SDK_VERSION: string = readPackageVersion();
 
-/** HTTP isteklerinde gönderilen User-Agent değeri */
+/** Bağımsız HttpClient için varsayılan. TrendyolClient satıcı kimliğini ve entegratör adını kullanır. */
 export const SDK_USER_AGENT = `TrendyolSaticiAPI/${SDK_VERSION} (+https://github.com/hamzaciftci/trendyol-satici-api)`;

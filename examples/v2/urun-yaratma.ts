@@ -8,23 +8,19 @@
  *   npx ts-node examples/v2/urun-yaratma.ts
  */
 
-import { TrendyolClient } from '../../src';
+import { PRODUCT_ORIGINS, TrendyolClient } from '../../src';
 import type { CreateProductV2Request } from '../../src/types';
 
 const client = new TrendyolClient({
     supplierId: 'SUPPLIER_ID',
     apiKey: 'API_KEY',
     apiSecret: 'API_SECRET',
-    environment: 'production', // Test icin 'sandbox' kullanin
+    environment: 'sandbox',
 });
 
 async function main() {
-    // 0. Gecerli mensei (origin) degerlerini getir - origin alani 30.06.2026'dan itibaren ZORUNLU
-    console.log('Mensei degerleri aliniyor...');
-    const origins = await client.getOrigins();
-    if (origins.success && origins.data) {
-        console.log('Gecerli mensei degerleri:', origins.data.items.map(o => o.name).join(', '));
-    }
+    // 16 Aralık 2026 itibarıyla TR Pazaryeri için bağımsız iki harfli origin zorunlu.
+    console.log('Örnek menşei:', PRODUCT_ORIGINS.TR);
 
     // 1. Kategori ozelliklerini getir (v2)
     console.log('Kategori ozellikleri aliniyor...');
@@ -41,7 +37,7 @@ async function main() {
     const colorValues = await client.getCategoryAttributeValuesV2(411, 338, { size: 10 });
     if (colorValues.success && colorValues.data) {
         colorValues.data.content.forEach(v => {
-            console.log(`  - ${v.attributeValue} (ID: ${v.attributeValueId})`);
+            console.log(`  - ${v.attributeValue ?? v.attributeValueName} (ID: ${v.attributeValueId})`);
         });
     }
 
@@ -58,8 +54,7 @@ async function main() {
                 categoryId: 411,
                 quantity: 100,
                 stockCode: 'STK-RED-42',
-                // ZORUNLU (30 Haziran 2026'dan itibaren): gecerli degerler icin client.getOrigins()
-                origin: 'Türkiye',
+                origin: 'TR',
                 dimensionalWeight: 2,
                 listPrice: 599.99,
                 salePrice: 449.99,
@@ -87,7 +82,7 @@ async function main() {
                 categoryId: 411,
                 quantity: 75,
                 stockCode: 'STK-BLUE-42',
-                origin: 'Türkiye', // ZORUNLU (30 Haziran 2026'dan itibaren)
+                origin: 'TR',
                 dimensionalWeight: 2,
                 listPrice: 599.99,
                 salePrice: 449.99,

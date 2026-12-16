@@ -28,17 +28,16 @@ async function testGetProducts() {
     console.log('\n📦 ÜRÜNLER (3 adet)');
     console.log('─'.repeat(50));
     
-    const response = await client.getProducts({ size: 3 });
-    
+    const response = await client.getApprovedProductsV2({ size: 3 });
+
     if (response.success && response.data) {
-        console.log(`✅ ${response.data.length} ürün bulundu\n`);
-        
-        response.data.forEach((product, index) => {
+        console.log(`✅ ${response.data.content.length} onaylı ürün bulundu\n`);
+        response.data.content.forEach((product, index) => {
             console.log(`${index + 1}. ${product.title}`);
-            console.log(`   Marka: ${product.brand}`);
-            console.log(`   Barkod: ${product.barcode}`);
-            console.log(`   Fiyat: ${product.salePrice} TL`);
-            console.log(`   Onaylı: ${product.approved ? 'Evet' : 'Hayır'}`);
+            console.log(`   Marka: ${product.brand?.name ?? '-'}`);
+            for (const variant of product.variants ?? []) {
+                console.log(`   Barkod: ${variant.barcode} | Fiyat: ${variant.price?.salePrice ?? '-'} TL`);
+            }
             console.log('');
         });
     } else {
