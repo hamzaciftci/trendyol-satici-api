@@ -14,13 +14,17 @@ This independent TypeScript SDK has **no runtime dependencies**. Use `TrendyolCl
 
 ## CHANGELOG
 
-**Latest change · [Documentation](CHANGELOG.md#unreleased)**
+**Latest change · [Documentation (Unreleased)](CHANGELOG.md#unreleased)**
 
-The [GitHub About](https://github.com/hamzaciftci/trendyol-satici-api) description is now in Turkish. The repository also appears under the [`e-ticaret`](https://github.com/topics/e-ticaret) and [`trendyol-satici-api`](https://github.com/topics/trendyol-satici-api) topics.
+The [GitHub About](https://github.com/hamzaciftci/trendyol-satici-api) description is now in Turkish, and you can find the repository under [`e-ticaret`](https://github.com/topics/e-ticaret) and [`trendyol-satici-api`](https://github.com/topics/trendyol-satici-api). The [contribution guide](CONTRIBUTING.md#review-github-about) now asks contributors to check the description, website and topics against the README with every change.
 
 **Latest SDK release · [v4.0.0](CHANGELOG.md#400---2026-12-16) · 16 December 2026**
 
 `client.api` now exposes 162 typed operations for Türkiye, International Marketplace and AutoFT. Shipment streams split long date ranges into 14-day windows. Only GET requests retry automatically by default.
+
+**Upgrading to v4**
+
+On the Türkiye Marketplace, send a two-letter country code in `origin` when creating products, updating unapproved products or updating approved variants. For AutoFT operations and `getOrigins()`, set `autoftClientIp` to your server’s public IPv4 address.
 
 [Full changelog and migration notes](CHANGELOG.md)
 
@@ -32,7 +36,7 @@ Use Node.js 18 or later and the prebuilt [v4.0.0 archive](https://github.com/ham
 npm install https://github.com/hamzaciftci/trendyol-satici-api/releases/download/v4.0.0/trendyol-satici-api-4.0.0.tgz
 ```
 
-**Upgrading from v3?** Review [the migration notes](CHANGELOG.md#400---2026-12-16) for the two-letter `origin` field, AutoFT IP headers, GET retries and date limits on order queries.
+**Upgrading from v3?** Review the [v4.0.0 migration notes](CHANGELOG.md#400---2026-12-16) before installing.
 
 ## Quick start
 

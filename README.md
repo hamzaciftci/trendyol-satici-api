@@ -14,13 +14,17 @@ Bu bağımsız TypeScript SDK’sı **çalışma zamanında ek paket gerektirmez
 
 ## CHANGELOG
 
-**Son değişiklik · [Dokümantasyon](CHANGELOG.md#unreleased)**
+**Son değişiklik · [Henüz sürüme girmeyen belge değişiklikleri](CHANGELOG.md#unreleased)**
 
-[GitHub About](https://github.com/hamzaciftci/trendyol-satici-api) açıklaması artık Türkçe. Depoyu [`e-ticaret`](https://github.com/topics/e-ticaret) ve [`trendyol-satici-api`](https://github.com/topics/trendyol-satici-api) etiketleriyle de bulabilirsiniz.
+[GitHub About](https://github.com/hamzaciftci/trendyol-satici-api) açıklaması artık Türkçe ve depoyu [`e-ticaret`](https://github.com/topics/e-ticaret) ile [`trendyol-satici-api`](https://github.com/topics/trendyol-satici-api) etiketlerinden bulabilirsiniz. [Katkı rehberi](CONTRIBUTING.md#review-github-about), her değişiklikte açıklamayı, site bağlantısını ve etiketleri README ile karşılaştırma adımını içeriyor.
 
 **Son SDK sürümü · [v4.0.0](CHANGELOG.md#400---2026-12-16) · 16 Aralık 2026**
 
 `client.api` Türkiye, International Marketplace ve AutoFT için 162 tipli işlem sunuyor. Sipariş akışı uzun tarih aralıklarını 14 günlük dönemlere bölüyor. Varsayılan olarak yalnızca GET istekleri otomatik tekrarlanıyor.
+
+**v4’e geçiş**
+
+Türkiye Pazaryeri’nde ürün oluştururken, onaysız ürünleri veya onaylı varyantları güncellerken iki harfli ülke kodunu `origin` alanında gönderin. AutoFT işlemleri ve `getOrigins()` için sunucunuzun dış IPv4 adresini `autoftClientIp` ile belirtin.
 
 [Tüm değişiklikler ve geçiş notları](CHANGELOG.md)
 
@@ -32,7 +36,7 @@ Node.js 18 veya üzeriyle [v4.0.0 sürümünün derlenmiş paketini](https://git
 npm install https://github.com/hamzaciftci/trendyol-satici-api/releases/download/v4.0.0/trendyol-satici-api-4.0.0.tgz
 ```
 
-**v3’ten mi geçiyorsunuz?** İki harfli `origin` alanı, AutoFT IP başlıkları, GET isteklerinin tekrarı ve sipariş sorgularındaki tarih sınırları için [geçiş notlarını](CHANGELOG.md#400---2026-12-16) inceleyin.
+**v3’ten mi geçiyorsunuz?** Kurulumdan önce [v4.0.0 geçiş notlarını](CHANGELOG.md#400---2026-12-16) inceleyin.
 
 ## Hızlı başlangıç
 
