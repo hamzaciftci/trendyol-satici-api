@@ -1,6 +1,6 @@
 # SDK architecture
 
-[English overview](../README.md) · [Türkçe](../README.tr.md) · [Usage guide](usage.md) · [Service coverage](coverage.md)
+[Türkçe](../README.md) · [English overview](../README.en.md) · [Usage guide](usage.md) · [Service coverage](coverage.md)
 
 The SDK runs inside a Node.js application. It ships CommonJS JavaScript and TypeScript declarations, with no external runtime package dependencies. The application owns credentials, scheduling, persistence and the decision to submit a write.
 

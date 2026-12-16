@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320"
+     role="img" aria-labelledby="title desc" fill="none">
+  <title id="title">Trendyol Satıcı API</title>
+  <desc id="desc">Node.js 18+ için Trendyol Pazaryeri TypeScript SDK’sı. Kod simgeli kargo paketi API uç noktalarına bağlanıyor.</desc>
+  <defs>
+    <radialGradient id="sky" cx="79%" cy="55%" r="65%">
+      <stop stop-color="#41261c"/>
+      <stop offset=".43" stop-color="#211d1b"/>
+      <stop offset="1" stop-color="#100f0f"/>
+    </radialGradient>
+    <linearGradient id="fade">
+      <stop offset=".51" stop-color="white" stop-opacity="0"/>
+      <stop offset=".77" stop-color="white"/>
+    </linearGradient>
+    <mask id="right"><rect width="1200" height="320" rx="18" fill="url(#fade)"/></mask>
+    <pattern id="grid" width="108" height="56" patternUnits="userSpaceOnUse">
+      <path d="M0 0l108 56M0 56L108 0" stroke="#fbba83" stroke-opacity=".11"/>
+    </pattern>
+    <linearGradient id="lid" x2=".8" y2="1">
+      <stop stop-color="#ffe1a4"/>
+      <stop offset="1" stop-color="#ff9b39"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#ffac45"/>
+      <stop offset=".48" stop-color="#f27a1a"/>
+      <stop offset="1" stop-color="#f05a16"/>
+    </linearGradient>
+    <linearGradient id="side" x2=".2" y2="1">
+      <stop stop-color="#f76e1c"/>
+      <stop offset="1" stop-color="#a92f0b"/>
+    </linearGradient>
+    <linearGradient id="plate">
+      <stop stop-color="#55372d"/>
+      <stop offset=".5" stop-color="#291e20"/>
+      <stop offset=".51" stop-color="#17151b"/>
+      <stop offset="1" stop-color="#38211a"/>
+    </linearGradient>
+    <g id="pin">
+      <ellipse rx="12" ry="7" fill="#341f1a" stroke="#f27a1a" stroke-width="2"/>
+      <ellipse rx="5.5" ry="3.2" fill="#ffc377"/>
+    </g>
+  </defs>
+
+  <rect width="1200" height="320" rx="18" fill="url(#sky)"/>
+  <g mask="url(#right)">
+    <rect width="1200" height="320" fill="url(#grid)"/>
+    <g stroke="#f27a1a" stroke-width="2" stroke-linejoin="round">
+      <path d="M887 157l-116-60h-64m289 54 102-53v-32M873 210l-94 49h-54m288-52 88 46h53"/>
+      <path d="M859 169l-89-46h-120m394 46 87-45h85M842 196l-74 38h-98m381-39 75 39h85" opacity=".36"/>
+      <path d="M681 290h97l105-55m308 53h-87l-116-60" opacity=".52" stroke-dasharray="4 6"/>
+    </g>
+    <use href="#pin" x="707" y="97"/>
+    <use href="#pin" x="1098" y="66"/>
+    <use href="#pin" x="725" y="259"/>
+    <use href="#pin" x="1154" y="253"/>
+  </g>
+
+  <!-- The package sits on a connector with two stacked layers. -->
+  <g stroke-linejoin="round">
+    <path d="M813 201l126-65 126 65v15l-126 65-126-65z" fill="url(#plate)" stroke="#935031" stroke-width="2"/>
+    <path d="M813 201l126 65 126-65" stroke="#ff8c34" stroke-width="3"/>
+    <path d="M813 182l126-65 126 65v15l-126 65-126-65z" fill="url(#plate)" stroke="#e07b3d" stroke-width="2"/>
+    <path d="M813 182l126-65 126 65-126 65z" fill="#241a1a" stroke="#ffc483" stroke-width="2"/>
+    <path d="M830 182l109-56 109 56-109 56z" stroke="#f27a1a" stroke-opacity=".7"/>
+    <path d="M847 83l92-48 92 48-92 48z" fill="url(#lid)" stroke="#ffd089" stroke-width="2"/>
+    <path d="M847 83l92 48v92l-92-48z" fill="url(#front)" stroke="#f27a1a" stroke-width="2"/>
+    <path d="M939 131l92-48v92l-92 48z" fill="url(#side)" stroke="#e55c16" stroke-width="2"/>
+    <path d="M882 65l92 48 22-12-92-48z" fill="#fff0c8"/>
+    <path d="M974 113v24l5-5 5 1 6-7 6-1v-24z" fill="#ffc680"/>
+    <path d="M847 83l92 48 92-48m-92 48v92" stroke="#ffda91" stroke-width="2"/>
+    <g transform="translate(893 153) skewY(27.55)" stroke="#401b10" stroke-width="5.5" stroke-linecap="round">
+      <path d="M-16-10l-11 10 11 10M16-10L27 0 16 10M5-18l-10 36"/>
+    </g>
+    <g transform="translate(968 166) skewY(-27.55)">
+      <rect width="48" height="28" rx="2" fill="#ffdfb0"/>
+      <path d="M6 5v18m5-18v18M22 5v18m11-18v18m4-18v18" stroke="#552515" stroke-width="2"/>
+      <path d="M16 5v18M28 5v18M42 5v18" stroke="#552515" stroke-width="4"/>
+    </g>
+  </g>
+
+  <g font-family="'Mona Sans', Arial, 'Liberation Sans', Helvetica, sans-serif">
+    <path d="M60 57h34" stroke="#f27a1a" stroke-width="5"/>
+    <text x="110" y="63" fill="#ffac62" font-family="'Monaspace Neon', Consolas, monospace" font-size="19" font-weight="700" letter-spacing="2">TYPESCRIPT SDK  ·  NODE.JS 18+</text>
+    <text x="56" y="149" fill="#fffaf4" font-size="71" font-weight="700" letter-spacing="-2.5">Trendyol Satıcı <tspan fill="#ff923e">API</tspan></text>
+    <text x="60" y="198" fill="#d5d3d4" font-size="26">Mağazanızı Trendyol Pazaryeri’ne bağlayın.</text>
+    <g stroke="#ff923e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M67 246l-7 7 7 7m11-14 7 7-7 7m-3-17-5 20"/>
+      <path d="M300 247h13m-18 6h19m-14 6h13m4-12 6 6-6 6"/>
+      <circle cx="544" cy="253" r="11"/>
+      <ellipse cx="544" cy="253" rx="5" ry="11"/>
+      <path d="M533 253h22"/>
+    </g>
+    <g font-size="20" fill="#fff5e9" font-weight="700">
+      <text x="97" y="260">162 API işlemi</text>
+      <text x="335" y="260">Sipariş akışı</text>
+      <text x="567" y="260">AutoFT</text>
+    </g>
+  </g>
+</svg>

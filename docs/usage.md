@@ -1,6 +1,6 @@
 # Trendyol Satıcı API user guide
 
-[Project](../README.md) · [Türkçe kılavuz](usage.tr.md) · [Service coverage](coverage.md) · [Changelog audit](changelog-audit.md)
+[Project](../README.en.md) · [Türkçe kılavuz](usage.tr.md) · [Service coverage](coverage.md) · [Changelog audit](changelog-audit.md)
 
 [Install](#install) · [Products](#products) · [Orders](#orders) · [Finance](#finance) · [AutoFT](#autoft) · [Sandbox](#sandbox) · [Methods](#methods)
 

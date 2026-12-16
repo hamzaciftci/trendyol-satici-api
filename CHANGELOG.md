@@ -7,9 +7,10 @@ versiyonlama [Semantic Versioning](https://semver.org/lang/tr/) standardına uyg
 
 ## Unreleased
 
-### Documentation
+### Dokümantasyon
 
-- Added matching [English](README.md) and [Turkish](README.tr.md) entry points, detailed [usage examples](docs/usage.md), an [architecture guide](docs/architecture.md) and [security reporting instructions](SECURITY.md).
+- [Türkçe README](README.md) ana sayfa oldu. [İngilizce README](README.en.md) ayrı dosyaya taşındı. İki dilde de son değişikliği ve yayımlanan son SDK sürümünü gösteren bir CHANGELOG bölümü eklendi.
+- [Türkçe](docs/usage.tr.md) ve [İngilizce](docs/usage.md) kullanım kılavuzları, [mimari diyagramı](docs/architecture.md) ve [güvenlik bildirim yönergesi](SECURITY.md) eklendi.
 
 ## [4.0.0] - 2026-12-16
 
@@ -35,7 +36,7 @@ versiyonlama [Semantic Versioning](https://semver.org/lang/tr/) standardına uyg
 - Ödeme emri, kargo faturası ve tarih filtreleri. Sayısal ödeme tarihleri `Europe/Istanbul` saatine göre biçimlendiriliyor.
 - Mağaza ve listeleme kotasına bağlı isteğe bağlı hız sınırlaması. Derleme, tip denetimi ve yerel Jest testlerini birleştiren `npm run check`.
 
-> Aşağıdaki kayıtlar ilgili sürümün tarihsel davranışını anlatır. Güncel kullanım için [Türkçe README](README.tr.md) dosyasına bakın.
+> Aşağıdaki kayıtlar ilgili sürümün tarihsel davranışını anlatır. Güncel kullanım için [Türkçe README](README.md) dosyasına bakın.
 
 ## [3.0.0] - 2026-07-06
 

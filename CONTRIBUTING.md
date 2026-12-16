@@ -1,6 +1,6 @@
 # Contributing to Trendyol Satıcı API
 
-[English overview](README.md) · [Türkçe](README.tr.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md)
+[Türkçe](README.md) · [English overview](README.en.md) · [Architecture](docs/architecture.md) · [Security](SECURITY.md)
 
 ## Report a bug or propose a feature
 
@@ -35,7 +35,13 @@ npm run check
 - Use strict TypeScript, descriptive identifiers and JSDoc for public functions. Turkish comments are welcome.
 - For request changes, test serialization and validation, including failure cases. Check both the high-level client and `client.api` where they share behavior.
 - Make contract changes through the [generator](scripts/generate-api.py). Review the [generation procedure](docs/architecture.md#generated-contracts) before updating `src/generated.ts`.
-- Keep the English and Turkish README files and [English](docs/usage.md) and [Turkish](docs/usage.tr.md) guides aligned. Record user-visible changes under **Unreleased** in the [changelog](CHANGELOG.md). Explain migration steps for breaking changes.
+- Keep the English and Turkish README files and [English](docs/usage.md) and [Turkish](docs/usage.tr.md) guides aligned.
+
+## Update the changelog
+
+With every change, including documentation updates, record the change under [Unreleased](CHANGELOG.md#unreleased) and update the **CHANGELOG** summary in both the [Turkish README](README.md#changelog) and the [English README](README.en.md#changelog) in the same commit. Keep Turkish as the default language.
+
+Describe the latest change and its impact in one or two sentences. Keep the latest published SDK version separate from unreleased changes. At release time, update the version, date and migration link in both summaries. Keep the full history in `CHANGELOG.md`.
 
 ## Open a pull request
 

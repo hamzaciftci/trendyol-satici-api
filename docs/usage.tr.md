@@ -1,6 +1,6 @@
 # Trendyol Satıcı API kullanım kılavuzu
 
-[Proje](../README.tr.md) · [English guide](usage.md) · [Servis kapsamı](coverage.md) · [Duyuru incelemesi](changelog-audit.md)
+[Proje](../README.md) · [English guide](usage.md) · [Servis kapsamı](coverage.md) · [Duyuru incelemesi](changelog-audit.md)
 
 [Kurulum](#kurulum) · [Ürünler](#ürünler) · [Siparişler](#siparişler) · [Finans](#finans) · [AutoFT](#autoft) · [Test ortamı](#test-ortamı) · [Metotlar](#metotlar)
 
