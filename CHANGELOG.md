@@ -5,6 +5,30 @@ Tüm önemli değişiklikler bu dosyada belgelenir.
 Format [Keep a Changelog](https://keepachangelog.com/tr/1.0.0/) standardına,
 versiyonlama [Semantic Versioning](https://semver.org/lang/tr/) standardına uygundur.
 
+## [4.0.0] - 2026-12-16
+
+[Servis kapsamı](docs/coverage.md) ve [duyuru incelemesi](docs/changelog-audit.md) belge farklılıklarını ve doğrulama sınırlarını açıklar.
+
+### Geçiş gerektiren değişiklikler
+
+- Türkiye Pazaryeri için 30 Kasım duyurusu, bağımsız `origin` alanını 16 Aralık 2026 itibarıyla zorunlu kılıyor. Oluşturma, onaysız ürün ve onaylı varyant güncelleme isteklerinde iki harfli kod kullanın. `PRODUCT_ORIGINS` pazaryeri kodlarını, `getOrigins()` AutoFT isimlerini sağlar.
+- `deliveryDuration` bugün kargoda için 0, en geç yarın için 1. Eski `1 + SAME_DAY_SHIPPING` birleşimi 0'a dönüştürülüyor. `fastDeliveryType` artık gönderilmiyor. V1 ürün rehberindeki kapanış tarihi 15 Ekim 2026.
+- Dijital teslimat için rehberdeki `PUT .../alternative-delivery` yolu kullanılıyor. OpenAPI farklı bir yol gösteriyor. Gönderim müşteriye SMS ve e-posta iletebildiği için canlı kullanımdan önce stage doğrulaması gerekiyor.
+- AutoFT için `getOrigins()` ve üretilen 13 metotta sunucunun dış IPv4 adresini `autoftClientIp` ile belirtin. SDK `x-clientip`, `x-agentname` ve `x-correlationid` başlıklarını üretir.
+- Otomatik tekrar varsayılan olarak GET ile sınırlı. `Retry-After` süre sınırı aşılırsa erken tekrar yapılmıyor. `User-Agent` satıcı ID ve entegratör adıyla oluşturuluyor.
+- Siparişlerde tek sorgu aralığı en fazla 14 gün. `getRecentOrders` ve `streamShipmentPackages` uzun aralıkları böler. Akışta eksik veya yinelenen cursor hata verir.
+
+### Eklenenler
+
+- Türkiye, International Marketplace ve AutoFT için `client.api` altında 162 tipli OpenAPI metodu. `src/generated.ts`, `scripts/generate-api.py` ile üretiliyor.
+- Stok ve fiyat sorgulama, güncelleme, toplu işlem sonucunu okuma, LUXE kanalları, barkod listesi, kargo sağlayıcıları ve Romanya SGR desteği.
+- Sayfalı paketler, ödeme yöntemi, satış kanalı, CEE koli ölçüleri, alternatif teslim ve iade bildirimleri, uluslararası etiketler.
+- Fatura, garanti belgesi, marka ve iade ekleri için multipart gönderimi. Stage testleri ve production üzerinden stage IP listesi yönetimi.
+- Ödeme emri, kargo faturası ve tarih filtreleri. Sayısal ödeme tarihleri `Europe/Istanbul` saatine göre biçimlendiriliyor.
+- Mağaza ve listeleme kotasına bağlı isteğe bağlı hız sınırlaması. Derleme, tip denetimi ve yerel Jest testlerini birleştiren `npm run check`.
+
+> Aşağıdaki kayıtlar ilgili sürümün tarihsel davranışını anlatır. Güncel kullanım için [README](README.md) dosyasına bakın.
+
 ## [3.0.0] - 2026-07-06
 
 Trendyol resmi changelog'undaki 05.03.2026 → 26.06.2026 arasi tum guncellemeler uygulandi.
@@ -210,3 +234,4 @@ Trendyol'un duyurduğu API değişikliklerine uyum sağlandı:
 
 [1.1.0]: https://github.com/hamzaciftci/trendyol-satici-api/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/hamzaciftci/trendyol-satici-api/releases/tag/v1.0.0
+[4.0.0]: https://github.com/hamzaciftci/trendyol-satici-api/compare/v3.0.0...v4.0.0
